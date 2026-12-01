@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+final class AdminDataException extends RuntimeException
+{
+}
+
+function admin_rooms(): array
+{
+    return db()->query('SELECT * FROM rooms ORDER BY name')->fetchAll();
+}
+
+function admin_save_room(int $roomId, string $name, ?int $capacity, bool $active): void
+{
+    $name = trim($name);
+
+    if ($name === '' || mb_strlen($name) > 50) {
+        throw new AdminDataException('Nama room harus diisi, maksimal 50 karakter.');
+    }
+
+    if ($capacity !== null && ($capacity < 1 || $capacity > 500)) {
+        throw new AdminDataException('Kapasitas room harus antara 1 sampai 500 orang.');
+    }
+
+    if ($roomId > 0) {
+        $statement = db()->prepare('UPDATE rooms SET name = ?, capacity = ?, active = ? WHERE id = ?');
+        $statement->execute([$name, $capacity, $active ? 1 : 0, $roomId]);
+        return;
+    }
+
+    $statement = db()->prepare('INSERT INTO rooms (name, capacity, active) VALUES (?, ?, ?)');
+    $statement->execute([$name, $capacity, $active ? 1 : 0]);
+}
+
+function admin_sessions(): array
+{
+    return db()->query('SELECT * FROM sessions ORDER BY sort_order, name')->fetchAll();
+}
+
+function admin_save_session(
+    int $sessionId,
+    string $name,
+    ?string $startTime,
+    ?string $endTime,
+    int $sortOrder,
+    bool $active
+): void {
+    $name = trim($name);
+
+    if ($name === '' || mb_strlen($name) > 50) {
+        throw new AdminDataException('Nama sesi harus diisi, maksimal 50 karakter.');
+    }
+
+    $startTime = $startTime !== '' ? $startTime : null;
+    $endTime = $endTime !== '' ? $endTime : null;
+
+    foreach ([$startTime, $endTime] as $time) {
+        if ($time !== null && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/', $time)) {
+            throw new AdminDataException('Format jam tidak valid.');
+        }
+    }
+
+    if ($startTime !== null && $endTime !== null && $endTime <= $startTime) {
+        throw new AdminDataException('Jam selesai harus lebih akhir dari jam mulai.');
+    }
+
+    if ($sortOrder < 0 || $sortOrder > 999) {
+        throw new AdminDataException('Urutan sesi tidak valid.');
+    }
+
+    if ($sessionId > 0) {
+        $statement = db()->prepare('
+            UPDATE sessions
+            SET name = ?, start_time = ?, end_time = ?, sort_order = ?, active = ?
+            WHERE id = ?
+        ');
+        $statement->execute([$name, $startTime, $endTime, $sortOrder, $active ? 1 : 0, $sessionId]);
+        return;
+    }
+
+    $statement = db()->prepare('
+        INSERT INTO sessions (name, start_time, end_time, sort_order, active)
+        VALUES (?, ?, ?, ?, ?)
+    ');
+    $statement->execute([$name, $startTime, $endTime, $sortOrder, $active ? 1 : 0]);
+}
+
+function admin_stands(): array
+{
+    return db()->query('
+        SELECT st.*, (SELECT COUNT(*) FROM menu_items mi WHERE mi.stand_id = st.id) AS item_count
+        FROM stands st
+        ORDER BY st.name
+    ')->fetchAll();
+}
+
+function admin_save_stand(int $standId, string $name, string $category, bool $active): void
+{
+    $name = trim($name);
+    $category = trim($category);
+
+    if ($name === '' || mb_strlen($name) > 100 || $category === '' || mb_strlen($category) > 50) {
+        throw new AdminDataException('Nama dan kategori stand wajib diisi.');
+    }
+
+    if ($standId > 0) {
+        $statement = db()->prepare('UPDATE stands SET name = ?, category = ?, active = ? WHERE id = ?');
+        $statement->execute([$name, $category, $active ? 1 : 0, $standId]);
+        return;
+    }
+
+    $statement = db()->prepare('INSERT INTO stands (name, category, active) VALUES (?, ?, ?)');
+    $statement->execute([$name, $category, $active ? 1 : 0]);
+}
+
+function admin_menu_items(): array
+{
+    return db()->query('
+        SELECT mi.*, st.name AS stand_name
+        FROM menu_items mi
+        INNER JOIN stands st ON st.id = mi.stand_id
+        ORDER BY st.name, mi.name
+    ')->fetchAll();
+}
+
+function admin_save_menu_item(
+    int $itemId,
+    int $standId,
+    string $name,
+    string $description,
+    int $price,
+    bool $active,
+    bool $soldOut
+): void {
+    $name = trim($name);
+    $description = trim($description);
+
+    if ($standId <= 0 || $name === '' || mb_strlen($name) > 120) {
+        throw new AdminDataException('Stand dan nama menu wajib diisi.');
+    }
+
+    if (mb_strlen($description) > 255) {
+        throw new AdminDataException('Deskripsi menu maksimal 255 karakter.');
+    }
+
+    if ($price < 0 || $price > 100000000) {
+        throw new AdminDataException('Harga menu tidak valid.');
+    }
+
+    $check = db()->prepare('SELECT id FROM stands WHERE id = ? LIMIT 1');
+    $check->execute([$standId]);
+    if (!$check->fetch()) {
+        throw new AdminDataException('Stand tidak ditemukan.');
+    }
+
+    if ($itemId > 0) {
+        $statement = db()->prepare('
+            UPDATE menu_items
+            SET stand_id = ?, name = ?, description = ?, price = ?, active = ?, sold_out = ?
+            WHERE id = ?
+        ');
+        $statement->execute([
+            $standId,
+            $name,
+            $description !== '' ? $description : null,
+            $price,
+            $active ? 1 : 0,
+            $soldOut ? 1 : 0,
+            $itemId,
+        ]);
+        return;
+    }
+
+    $statement = db()->prepare('
+        INSERT INTO menu_items (stand_id, name, description, price, active, sold_out)
+        VALUES (?, ?, ?, ?, ?, ?)
+    ');
+    $statement->execute([
+        $standId,
+        $name,
+        $description !== '' ? $description : null,
+        $price,
+        $active ? 1 : 0,
+        $soldOut ? 1 : 0,
+    ]);
+}

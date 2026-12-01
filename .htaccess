@@ -1,0 +1,19 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^\.git - [F,L]
+</IfModule>
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.|\.(sql|log)$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+<IfModule !mod_authz_core.c>
+    <FilesMatch "(^\.|\.(sql|log)$)">
+        Order allow,deny
+        Deny from all
+    </FilesMatch>
+</IfModule>

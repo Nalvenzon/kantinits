@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/app/bootstrap.php';
+require_once __DIR__ . '/app/booking.php';
+
+require_post();
+
+$date = input_string('booking_date', 10);
+$sessionId = (int) input_string('session_id', 10);
+$returnUrl = 'index.php?date=' . urlencode($date) . '&session_id=' . $sessionId;
+
+if (!verify_csrf()) {
+    flash('error', 'Sesi form sudah kedaluwarsa. Silakan coba lagi.');
+    redirect($returnUrl);
+}
+
+try {
+    $booking = booking_create([
+        'booking_date' => $date,
+        'session_id' => $sessionId,
+        'room_id' => input_string('room_id', 10),
+        'customer_name' => input_string('customer_name', 100),
+        'organization' => input_string('organization', 150),
+        'phone' => input_string('phone', 30),
+        'notes' => input_string('notes', 500),
+    ]);
+
+    clear_old_input();
+    redirect('success.php?code=' . urlencode($booking['code']));
+} catch (BookingException $exception) {
+    set_old_input($_POST);
+    flash('error', $exception->getMessage());
+    redirect($returnUrl);
+} catch (Throwable $exception) {
+    error_log((string) $exception);
+    set_old_input($_POST);
+    flash('error', 'Booking gagal diproses. Silakan coba beberapa saat lagi.');
+    redirect($returnUrl);
+}

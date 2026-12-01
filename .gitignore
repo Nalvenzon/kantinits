@@ -1,0 +1,5 @@
+.env
+*.log
+.qodo/
+app/runtime/
+database/*.sqlite
