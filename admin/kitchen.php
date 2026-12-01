@@ -78,7 +78,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                         <tr>
                             <td><strong><?= e($order['code']) ?></strong><br><small style="color: var(--muted)"><?= e(date('d/m/Y H:i', strtotime($order['created_at']))) ?></small></td>
                             <td><?= e($order['booking_code']) ?><br><small style="color: var(--muted)"><?= e($order['room_name']) ?> · <?= e($order['session_name']) ?></small></td>
-                            <td><?= e($order['customer_name']) ?><br><small style="color: var(--muted)"><?= e($order['organization']) ?></small></td>
+                            <td><?= e($order['customer_name']) ?><br><small style="color: var(--muted)"><?= e($order['department']) ?></small></td>
                             <td>
                                 <details>
                                     <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700"><?= (int) $order['item_count'] ?> item</summary>

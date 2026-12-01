@@ -51,12 +51,28 @@ require __DIR__ . '/app/views/public_header.php';
 
         <div class="detail-grid">
             <div class="detail-item">
-                <span>Nama Pemesan</span>
+                <span>NIP</span>
+                <strong><?= e($booking['nip']) ?></strong>
+            </div>
+            <div class="detail-item">
+                <span>Nama</span>
                 <strong><?= e($booking['customer_name']) ?></strong>
             </div>
             <div class="detail-item">
-                <span>Unit / Sekolah</span>
-                <strong><?= e($booking['organization']) ?></strong>
+                <span>Dari Department</span>
+                <strong><?= e($booking['department']) ?></strong>
+            </div>
+            <div class="detail-item">
+                <span>No. Telepon</span>
+                <strong><?= e($booking['phone']) ?></strong>
+            </div>
+            <div class="detail-item">
+                <span>Email</span>
+                <strong><?= e($booking['email']) ?></strong>
+            </div>
+            <div class="detail-item full">
+                <span>Keperluan</span>
+                <strong><?= nl2br(e($booking['purpose'])) ?></strong>
             </div>
         </div>
 

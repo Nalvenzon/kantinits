@@ -100,25 +100,40 @@ function booking_create(array $input): array
     $date = (string) ($input['booking_date'] ?? '');
     $sessionId = (int) ($input['session_id'] ?? 0);
     $roomId = (int) ($input['room_id'] ?? 0);
+    $nip = trim((string) ($input['nip'] ?? ''));
     $customerName = trim((string) ($input['customer_name'] ?? ''));
-    $organization = trim((string) ($input['organization'] ?? ''));
+    $department = trim((string) ($input['department'] ?? ''));
     $phone = trim((string) ($input['phone'] ?? ''));
+    $email = strtolower(trim((string) ($input['email'] ?? '')));
+    $purpose = trim((string) ($input['purpose'] ?? ''));
     $notes = trim((string) ($input['notes'] ?? ''));
 
     if (!valid_future_date($date)) {
         throw new BookingException('Tanggal booking tidak valid.');
     }
 
-    if ($customerName === '' || mb_strlen($customerName) < 2) {
-        throw new BookingException('Nama pemesan wajib diisi.');
+    if ($nip === '' || !preg_match('/^[A-Za-z0-9\-\/.]{5,30}$/', $nip)) {
+        throw new BookingException('NIP wajib diisi dengan benar.');
     }
 
-    if ($organization === '') {
-        throw new BookingException('Unit atau sekolah wajib diisi.');
+    if ($customerName === '' || mb_strlen($customerName) < 2) {
+        throw new BookingException('Nama wajib diisi.');
+    }
+
+    if ($department === '' || mb_strlen($department) < 2) {
+        throw new BookingException('Department wajib diisi.');
     }
 
     if (!preg_match('/^[0-9+()\-\s]{8,30}$/', $phone)) {
-        throw new BookingException('Nomor kontak tidak valid.');
+        throw new BookingException('Nomor telepon tidak valid.');
+    }
+
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) {
+        throw new BookingException('Email tidak valid.');
+    }
+
+    if ($purpose === '' || mb_strlen($purpose) < 3) {
+        throw new BookingException('Keperluan wajib diisi.');
     }
 
     if (mb_strlen($notes) > 500) {
@@ -157,15 +172,18 @@ function booking_create(array $input): array
         $code = booking_code();
         $insert = $pdo->prepare('
             INSERT INTO bookings (
-                code, customer_name, organization, phone, notes,
+                code, nip, customer_name, department, phone, email, purpose, notes,
                 booking_date, session_id, room_id, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ');
         $insert->execute([
             $code,
+            $nip,
             $customerName,
-            $organization,
+            $department,
             $phone,
+            $email,
+            $purpose,
             $notes !== '' ? $notes : null,
             $date,
             $sessionId,
@@ -266,8 +284,10 @@ function booking_list(array $filters = []): array
     }
 
     if (!empty($filters['search'])) {
-        $where[] = '(b.code LIKE ? OR b.customer_name LIKE ? OR b.organization LIKE ?)';
+        $where[] = '(b.code LIKE ? OR b.nip LIKE ? OR b.customer_name LIKE ? OR b.department LIKE ? OR b.email LIKE ?)';
         $search = '%' . $filters['search'] . '%';
+        $params[] = $search;
+        $params[] = $search;
         $params[] = $search;
         $params[] = $search;
         $params[] = $search;
@@ -303,7 +323,7 @@ function booking_schedule(string $date): array
     $statement = $pdo->prepare('
         SELECT r.id AS room_id, r.name AS room_name, r.capacity,
                s.id AS session_id, s.name AS session_name, s.start_time, s.end_time,
-               b.id AS booking_id, b.code, b.customer_name, b.organization, b.status
+               b.id AS booking_id, b.code, b.customer_name, b.department, b.status
         FROM rooms r
         CROSS JOIN sessions s
         LEFT JOIN room_slots slots

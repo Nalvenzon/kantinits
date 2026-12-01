@@ -30,7 +30,7 @@ require __DIR__ . '/../app/views/admin_header.php';
     <form class="toolbar" method="get" action="<?= e(url('admin/bookings.php')) ?>" style="margin-bottom: 0">
         <div class="field">
             <label for="search">Pencarian</label>
-            <input id="search" name="search" value="<?= e($filters['search']) ?>" placeholder="Kode, nama, atau unit">
+            <input id="search" name="search" value="<?= e($filters['search']) ?>" placeholder="Kode, NIP, nama, department, atau email">
         </div>
         <div class="field">
             <label for="date">Tanggal</label>
@@ -61,9 +61,9 @@ require __DIR__ . '/../app/views/admin_header.php';
                     <?php foreach ($bookings as $booking): ?>
                         <tr>
                             <td><strong><?= e($booking['code']) ?></strong></td>
-                            <td><?= e($booking['customer_name']) ?><br><small style="color: var(--muted)"><?= e($booking['organization']) ?></small></td>
+                            <td><?= e($booking['customer_name']) ?><br><small style="color: var(--muted)"><?= e($booking['department']) ?></small></td>
                             <td><?= e(format_date_id($booking['booking_date'])) ?><br><small style="color: var(--muted)"><?= e($booking['session_name']) ?> · <?= e($booking['room_name']) ?></small></td>
-                            <td><?= e($booking['phone']) ?></td>
+                            <td><?= e($booking['phone']) ?><br><small style="color: var(--muted)"><?= e($booking['email']) ?></small></td>
                             <td><span class="badge badge-<?= e(booking_status_class($booking['status'])) ?>"><?= e(booking_status_label($booking['status'])) ?></span></td>
                             <td><a class="button button-small button-secondary" href="<?= e(url('admin/booking-detail.php?id=' . (int) $booking['id'])) ?>">Detail</a></td>
                         </tr>

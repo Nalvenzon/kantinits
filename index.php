@@ -158,21 +158,36 @@ require __DIR__ . '/app/views/public_header.php';
                 </div>
 
                 <div class="field">
-                    <label for="customer_name">Nama Pemesan</label>
-                    <input id="customer_name" name="customer_name" value="<?= old_input('customer_name') ?>" maxlength="100" placeholder="Contoh: Ahmad Fauzi" required>
+                    <label for="nip">NIP</label>
+                    <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP" autocomplete="off" required>
                 </div>
 
                 <div class="field">
-                    <label for="organization">Unit / Sekolah / Komunitas</label>
-                    <input id="organization" name="organization" value="<?= old_input('organization') ?>" maxlength="150" placeholder="Contoh: RPL 1" required>
+                    <label for="customer_name">Nama</label>
+                    <input id="customer_name" name="customer_name" value="<?= old_input('customer_name') ?>" maxlength="100" placeholder="Contoh: Ahmad Fauzi" autocomplete="name" required>
                 </div>
 
                 <div class="field">
-                    <label for="phone">Nomor Kontak</label>
-                    <input id="phone" name="phone" type="tel" value="<?= old_input('phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" required>
+                    <label for="phone">No. Telepon</label>
+                    <input id="phone" name="phone" type="tel" value="<?= old_input('phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel" required>
                 </div>
 
                 <div class="field">
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" value="<?= old_input('email') ?>" maxlength="150" placeholder="nama@email.com" autocomplete="email" required>
+                </div>
+
+                <div class="field full">
+                    <label for="department">Dari Department</label>
+                    <input id="department" name="department" value="<?= old_input('department') ?>" maxlength="150" placeholder="Contoh: Department Teknik Informasi" autocomplete="organization" required>
+                </div>
+
+                <div class="field full">
+                    <label for="purpose">Keperluan</label>
+                    <textarea id="purpose" name="purpose" maxlength="500" placeholder="Jelaskan keperluan penggunaan VIP Room" required><?= old_input('purpose') ?></textarea>
+                </div>
+
+                <div class="field full">
                     <label for="notes">Catatan <span style="font-weight: 400; color: var(--muted)">(opsional)</span></label>
                     <input id="notes" name="notes" value="<?= old_input('notes') ?>" maxlength="500" placeholder="Kebutuhan khusus atau keterangan tambahan">
                 </div>

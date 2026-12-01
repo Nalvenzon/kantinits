@@ -21,9 +21,12 @@ try {
         'booking_date' => $date,
         'session_id' => $sessionId,
         'room_id' => input_string('room_id', 10),
+        'nip' => input_string('nip', 30),
         'customer_name' => input_string('customer_name', 100),
-        'organization' => input_string('organization', 150),
+        'department' => input_string('department', 150),
         'phone' => input_string('phone', 30),
+        'email' => input_string('email', 150),
+        'purpose' => input_string('purpose', 500),
         'notes' => input_string('notes', 500),
     ]);
 

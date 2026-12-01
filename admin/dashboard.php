@@ -82,7 +82,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                             <span class="schedule-empty">Tersedia</span>
                         <?php else: ?>
                             <strong><?= e($slot['customer_name']) ?></strong>
-                            <small><?= e($slot['organization']) ?></small>
+                            <small><?= e($slot['department']) ?></small>
                             <div style="margin-top: 8px">
                                 <span class="badge badge-<?= e(booking_status_class($slot['status'])) ?>"><?= e(booking_status_label($slot['status'])) ?></span>
                             </div>
@@ -114,7 +114,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                     <?php foreach (array_slice($pending, 0, 10) as $booking): ?>
                         <tr>
                             <td><strong><?= e($booking['code']) ?></strong></td>
-                            <td><?= e($booking['customer_name']) ?><br><small style="color: var(--muted)"><?= e($booking['organization']) ?></small></td>
+                            <td><?= e($booking['customer_name']) ?><br><small style="color: var(--muted)"><?= e($booking['department']) ?></small></td>
                             <td><?= e(format_date_id($booking['booking_date'])) ?><br><small style="color: var(--muted)"><?= e($booking['session_name']) ?> · <?= e($booking['room_name']) ?></small></td>
                             <td><span class="badge badge-warning">Menunggu Konfirmasi</span></td>
                             <td><a class="button button-small button-primary" href="<?= e(url('admin/booking-detail.php?id=' . (int) $booking['id'])) ?>">Proses</a></td>

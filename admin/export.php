@@ -20,7 +20,7 @@ header('Cache-Control: no-store');
 
 $output = fopen('php://output', 'w');
 fwrite($output, "\xEF\xBB\xBF");
-fputcsv($output, ['Kode', 'Nama', 'Unit/Sekolah', 'Kontak', 'Tanggal', 'Sesi', 'Room', 'Status', 'Catatan', 'Diajukan']);
+fputcsv($output, ['Kode', 'NIP', 'Nama', 'Department', 'No. Telepon', 'Email', 'Keperluan', 'Catatan', 'Tanggal', 'Sesi', 'Room', 'Status', 'Diajukan']);
 
 $safe = static function (mixed $value): string {
     $text = (string) $value;
@@ -30,14 +30,17 @@ $safe = static function (mixed $value): string {
 foreach ($bookings as $booking) {
     fputcsv($output, [
         $safe($booking['code']),
+        $safe($booking['nip']),
         $safe($booking['customer_name']),
-        $safe($booking['organization']),
+        $safe($booking['department']),
         $safe($booking['phone']),
+        $safe($booking['email']),
+        $safe($booking['purpose']),
+        $safe($booking['notes']),
         $safe($booking['booking_date']),
         $safe($booking['session_name']),
         $safe($booking['room_name']),
         $safe(booking_status_label($booking['status'])),
-        $safe($booking['notes']),
         $safe($booking['created_at']),
     ]);
 }

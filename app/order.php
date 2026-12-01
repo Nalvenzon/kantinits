@@ -36,7 +36,7 @@ function menu_catalog(): array
 function order_find_by_id(int $orderId): ?array
 {
     $statement = db()->prepare('
-        SELECT o.*, b.code AS booking_code, b.customer_name, b.organization,
+        SELECT o.*, b.code AS booking_code, b.customer_name, b.department,
                b.booking_date, r.name AS room_name, s.name AS session_name
         FROM orders o
         INNER JOIN bookings b ON b.id = o.booking_id
@@ -219,7 +219,7 @@ function order_list(array $filters = []): array
     }
 
     $sql = '
-        SELECT o.*, b.code AS booking_code, b.customer_name, b.organization,
+        SELECT o.*, b.code AS booking_code, b.customer_name, b.department,
                b.booking_date, r.name AS room_name, s.name AS session_name,
                (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
         FROM orders o

@@ -73,10 +73,13 @@ require __DIR__ . '/../app/views/admin_header.php';
     </div>
 
     <div class="detail-grid">
-        <div class="detail-item"><span>Nama Pemesan</span><strong><?= e($booking['customer_name']) ?></strong></div>
-        <div class="detail-item"><span>Unit / Sekolah</span><strong><?= e($booking['organization']) ?></strong></div>
-        <div class="detail-item"><span>Nomor Kontak</span><strong><?= e($booking['phone']) ?></strong></div>
+        <div class="detail-item"><span>NIP</span><strong><?= e($booking['nip']) ?></strong></div>
+        <div class="detail-item"><span>Nama</span><strong><?= e($booking['customer_name']) ?></strong></div>
+        <div class="detail-item"><span>Dari Department</span><strong><?= e($booking['department']) ?></strong></div>
+        <div class="detail-item"><span>No. Telepon</span><strong><?= e($booking['phone']) ?></strong></div>
+        <div class="detail-item"><span>Email</span><strong><?= e($booking['email']) ?></strong></div>
         <div class="detail-item"><span>VIP Room</span><strong><?= e($booking['room_name']) ?></strong></div>
+        <div class="detail-item full"><span>Keperluan</span><strong><?= nl2br(e($booking['purpose'])) ?></strong></div>
         <div class="detail-item"><span>Tanggal</span><strong><?= e(format_date_id($booking['booking_date'])) ?></strong></div>
         <div class="detail-item"><span>Sesi</span><strong><?= e($booking['session_name']) ?><?= $booking['start_time'] !== null ? ' · ' . e(substr((string) $booking['start_time'], 0, 5)) : '' ?></strong></div>
         <div class="detail-item full"><span>Catatan</span><strong><?= e($booking['notes'] ?: 'Tidak ada catatan') ?></strong></div>
