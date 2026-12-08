@@ -38,4 +38,5 @@
             <a class="<?= basename($_SERVER['PHP_SELF']) === 'sessions.php' ? 'active' : '' ?>" href="<?= e(url('admin/sessions.php')) ?>">Sesi</a>
             <a class="<?= basename($_SERVER['PHP_SELF']) === 'menu.php' ? 'active' : '' ?>" href="<?= e(url('admin/menu.php')) ?>">Stand & Menu</a>
             <a class="<?= basename($_SERVER['PHP_SELF']) === 'kitchen.php' ? 'active' : '' ?>" href="<?= e(url('admin/kitchen.php')) ?>">Monitor Pesanan</a>
+            <a class="<?= basename($_SERVER['PHP_SELF']) === 'accounts.php' ? 'active' : '' ?>" href="<?= e(url('admin/accounts.php')) ?>">Akun Admin</a>
         </nav>

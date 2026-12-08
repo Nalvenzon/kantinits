@@ -172,7 +172,7 @@ function admin_save_menu_item(
         return;
     }
 
-    $statement = db()->prepare('
+    $statement = $pdo->prepare('
         INSERT INTO menu_items (stand_id, name, description, price, active, sold_out)
         VALUES (?, ?, ?, ?, ?, ?)
     ');
@@ -184,4 +184,76 @@ function admin_save_menu_item(
         $active ? 1 : 0,
         $soldOut ? 1 : 0,
     ]);
+}
+
+function admin_accounts(): array
+{
+    return db()->query('SELECT id, username, name, created_at FROM admins ORDER BY username')->fetchAll();
+}
+
+function admin_create_account(string $username, string $password, string $name): void
+{
+    $username = trim($username);
+    $name = trim($name);
+
+    if (!preg_match('/^[A-Za-z0-9._-]{3,50}$/', $username)) {
+        throw new AdminDataException('Username harus 3-50 karakter dan hanya boleh huruf, angka, titik, garis bawah, atau strip.');
+    }
+
+    if (mb_strlen($password) < 8 || mb_strlen($password) > 255) {
+        throw new AdminDataException('Password minimal 8 karakter.');
+    }
+
+    if ($name === '' || mb_strlen($name) > 100) {
+        throw new AdminDataException('Nama admin wajib diisi, maksimal 100 karakter.');
+    }
+
+    $statement = db()->prepare('INSERT INTO admins (username, password_hash, name) VALUES (?, ?, ?)');
+    $statement->execute([$username, password_hash($password, PASSWORD_DEFAULT), $name]);
+}
+
+function admin_update_account(int $adminId, string $name, string $password): void
+{
+    $name = trim($name);
+
+    if ($adminId <= 0) {
+        throw new AdminDataException('Admin tidak ditemukan.');
+    }
+
+    if ($name === '' || mb_strlen($name) > 100) {
+        throw new AdminDataException('Nama admin wajib diisi, maksimal 100 karakter.');
+    }
+
+    if ($password === '') {
+        $statement = db()->prepare('UPDATE admins SET name = ? WHERE id = ?');
+        $statement->execute([$name, $adminId]);
+        return;
+    }
+
+    if (mb_strlen($password) < 8 || mb_strlen($password) > 255) {
+        throw new AdminDataException('Password baru minimal 8 karakter, atau kosongkan jika tidak diganti.');
+    }
+
+    $statement = db()->prepare('UPDATE admins SET password_hash = ?, name = ? WHERE id = ?');
+    $statement->execute([password_hash($password, PASSWORD_DEFAULT), $name, $adminId]);
+}
+
+function admin_delete_account(int $adminId, int $currentAdminId): void
+{
+    if ($adminId === $currentAdminId) {
+        throw new AdminDataException('Tidak bisa menghapus akun yang sedang dipakai login.');
+    }
+
+    $total = (int) db()->query('SELECT COUNT(*) FROM admins')->fetchColumn();
+
+    if ($total <= 1) {
+        throw new AdminDataException('Minimal harus ada satu akun admin.');
+    }
+
+    $statement = db()->prepare('DELETE FROM admins WHERE id = ?');
+    $statement->execute([$adminId]);
+
+    if ($statement->rowCount() === 0) {
+        throw new AdminDataException('Admin tidak ditemukan.');
+    }
 }

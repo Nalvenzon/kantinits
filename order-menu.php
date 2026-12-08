@@ -68,21 +68,22 @@ require __DIR__ . '/app/views/public_header.php';
     </section>
 <?php else: ?>
     <div class="menu-layout section">
-        <aside class="card card-pad stand-panel">
-            <div class="section-title"><div><h2>Pilih Stand</h2></div></div>
-            <button class="stand-option active" type="button" data-stand-filter="all">
-                <span>Semua Stand</span>
-                <small><?= count($catalog) ?> stand</small>
-            </button>
-            <?php foreach ($catalog as $stand): ?>
-                <button class="stand-option" type="button" data-stand-filter="<?= (int) $stand['id'] ?>">
-                    <span><?= e($stand['name']) ?></span>
-                    <small><?= e($stand['category']) ?> · <?= count($stand['items']) ?> menu</small>
-                </button>
-            <?php endforeach; ?>
-        </aside>
-
         <section class="menu-content">
+            <div class="menu-toolbar card card-pad">
+                <div class="field" style="margin: 0">
+                    <label for="stand-filter">Stand</label>
+                    <select id="stand-filter">
+                        <option value="all">Semua Stand (<?= count($catalog) ?>)</option>
+                        <?php foreach ($catalog as $stand): ?>
+                            <option value="<?= (int) $stand['id'] ?>">
+                                <?= e($stand['name']) ?> — <?= e($stand['category']) ?> (<?= count($stand['items']) ?> menu)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <p id="stand-summary" class="menu-toolbar-note"></p>
+            </div>
+
             <div class="menu-list">
                 <?php foreach ($catalog as $stand): ?>
                     <?php foreach ($stand['items'] as $item): ?>

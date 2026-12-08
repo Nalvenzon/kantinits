@@ -9,21 +9,16 @@ if (current_admin() !== null) {
 }
 
 $error = '';
-$locked = login_is_locked();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf()) {
         $error = 'Sesi form sudah kedaluwarsa. Silakan coba lagi.';
-    } elseif (login_is_locked()) {
-        $error = 'Terlalu banyak percobaan masuk. Coba lagi dalam 5 menit.';
     } else {
         $username = input_string('username', 50);
         $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
 
         if ($username === '' || $password === '' || !attempt_admin_login($username, $password)) {
-            $error = login_is_locked()
-                ? 'Terlalu banyak percobaan masuk. Coba lagi dalam 5 menit.'
-                : 'Username atau password salah.';
+            $error = 'Username atau password salah.';
         } else {
             flash('success', 'Selamat datang, ' . current_admin()['name'] . '.');
             redirect('admin/dashboard.php');
@@ -57,13 +52,13 @@ $pageTitle = 'Login Admin';
             <?= csrf_field() ?>
             <div class="field">
                 <label for="username">Username</label>
-                <input id="username" name="username" value="<?= e(input_string('username', 50)) ?>" maxlength="50" autocomplete="username" required autofocus <?= $locked ? 'disabled' : '' ?>>
+                <input id="username" name="username" value="<?= e(input_string('username', 50)) ?>" maxlength="50" autocomplete="username" required autofocus>
             </div>
             <div class="field">
                 <label for="password">Password</label>
-                <input id="password" name="password" type="password" maxlength="255" autocomplete="current-password" required <?= $locked ? 'disabled' : '' ?>>
+                <input id="password" name="password" type="password" maxlength="255" autocomplete="current-password" required>
             </div>
-            <button class="button button-primary" type="submit" <?= $locked ? 'disabled' : '' ?>>Masuk</button>
+            <button class="button button-primary" type="submit">Masuk</button>
         </form>
         <a class="login-back" href="<?= e(url('index.php')) ?>">Kembali ke halaman booking</a>
     </section>

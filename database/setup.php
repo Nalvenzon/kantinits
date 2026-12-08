@@ -9,6 +9,9 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../app/config.php';
 require __DIR__ . '/../app/helpers.php';
+require __DIR__ . '/../app/env.php';
+
+kantinits_load_env(__DIR__ . '/../.env');
 
 $database = config('database');
 $dsn = sprintf('mysql:host=%s;port=%d;charset=%s', $database['host'], $database['port'], $database['charset']);
@@ -70,31 +73,8 @@ if ($adminCount === 0) {
 }
 
 if (in_array('--demo', $argv, true)) {
-    $stands = [
-        ['Bentok', 'Makanan'],
-        ['Lumpia Semarang Om Dewo', 'Makanan'],
-        ['Sambel Mbok Noermah', 'Makanan'],
-    ];
-
-    $standStatement = $pdo->prepare('INSERT IGNORE INTO stands (name, category) VALUES (?, ?)');
-    foreach ($stands as [$name, $category]) {
-        $standStatement->execute([$name, $category]);
-    }
-
-    $menu = [
-        ['Bentok', 'Jasuke Moza Large', 'Jasuke moza dengan topping melimpah', 14000],
-        ['Bentok', 'Nasi Ayam Regular', 'Paket nasi ayam goreng khas Bentok', 14000],
-        ['Lumpia Semarang Om Dewo', 'Lumpia Original', 'Lumpia Semarang dengan saus khas', 12000],
-        ['Sambel Mbok Noermah', 'Sambal Original', 'Sambal botol untuk pendamping makanan', 10000],
-    ];
-
-    $itemStatement = $pdo->prepare('
-        INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-        SELECT id, ?, ?, ? FROM stands WHERE name = ?
-    ');
-    foreach ($menu as [$stand, $name, $description, $price]) {
-        $itemStatement->execute([$name, $description, $price, $stand]);
-    }
+    require_once __DIR__ . '/seed-demo-stands.php';
+    $summary = seed_demo_stands($pdo);
 }
 
 echo "Setup selesai. Database: {$database['name']}\n";
@@ -105,6 +85,6 @@ if ($generatedPassword !== null) {
     echo "Simpan password ini; password tidak akan ditampilkan lagi.\n";
 }
 
-if (in_array('--demo', $argv, true)) {
-    echo "Data demo stand dan menu sudah ditambahkan.\n";
+if (isset($summary)) {
+    echo "Data demo: {$summary['stands']} stand baru, {$summary['items']} menu baru ditambahkan.\n";
 }

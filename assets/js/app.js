@@ -110,19 +110,33 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    document.querySelectorAll('[data-stand-filter]').forEach((button) => {
-        button.addEventListener('click', () => {
-            const standId = button.dataset.standFilter;
+    const standSelect = document.querySelector('#stand-filter');
+    const standSummary = document.querySelector('#stand-summary');
+    const menuCards = Array.from(document.querySelectorAll('[data-item-stand]'));
 
-            document.querySelectorAll('[data-stand-filter]').forEach((chip) => {
-                chip.classList.toggle('active', chip === button);
-            });
+    const applyStandFilter = () => {
+        const standId = standSelect ? standSelect.value : 'all';
+        let visible = 0;
+        let standName = '';
 
-            document.querySelectorAll('[data-item-stand]').forEach((card) => {
-                card.hidden = standId !== 'all' && card.dataset.itemStand !== standId;
-            });
+        menuCards.forEach((card) => {
+            const match = standId === 'all' || card.dataset.itemStand === standId;
+            card.hidden = !match;
+            if (match) {
+                visible += 1;
+                if (!standName) standName = card.querySelector('small')?.textContent.trim() ?? '';
+            }
         });
-    });
+
+        if (standSummary) {
+            standSummary.textContent = standId === 'all'
+                ? `Menampilkan semua menu dari ${new Set(menuCards.map((card) => card.dataset.itemStand)).size} stand.`
+                : `${standName} — ${visible} menu.`;
+        }
+    };
+
+    standSelect?.addEventListener('change', applyStandFilter);
+    applyStandFilter();
 
     cartForm.addEventListener('submit', (event) => {
         if (cart.size === 0) {
@@ -132,4 +146,20 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderCart();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const adminAccountForm = document.querySelector('[data-admin-create-form]');
+    if (!adminAccountForm) return;
+
+    adminAccountForm.addEventListener('submit', (event) => {
+        const password = adminAccountForm.querySelector('#new_password');
+        const confirm = adminAccountForm.querySelector('#new_password_confirm');
+
+        if (password && confirm && password.value !== confirm.value) {
+            event.preventDefault();
+            confirm.setCustomValidity('Password tidak sama.');
+            confirm.reportValidity();
+        }
+    });
 });
