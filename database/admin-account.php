@@ -7,11 +7,11 @@ if (PHP_SAPI !== 'cli') {
     exit("Kelola admin hanya boleh dijalankan dari command line.\n");
 }
 
-require __DIR__ . '/../app/config.php';
-require __DIR__ . '/../app/helpers.php';
-require __DIR__ . '/../app/env.php';
-require __DIR__ . '/../app/database.php';
-require __DIR__ . '/../app/admin.php';
+require_once __DIR__ . '/../app/config.php';
+require_once __DIR__ . '/../app/helpers.php';
+require_once __DIR__ . '/../app/env.php';
+require_once __DIR__ . '/../app/database.php';
+require_once __DIR__ . '/../app/admin.php';
 
 kantinits_load_env(__DIR__ . '/../.env');
 

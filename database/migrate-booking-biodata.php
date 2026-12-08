@@ -7,9 +7,12 @@ if (PHP_SAPI !== 'cli') {
     exit("Migrasi hanya boleh dijalankan dari command line.\n");
 }
 
-require __DIR__ . '/../app/config.php';
-require __DIR__ . '/../app/helpers.php';
-require __DIR__ . '/../app/database.php';
+require_once __DIR__ . '/../app/config.php';
+require_once __DIR__ . '/../app/helpers.php';
+require_once __DIR__ . '/../app/env.php';
+require_once __DIR__ . '/../app/database.php';
+
+kantinits_load_env(__DIR__ . '/../.env');
 
 function booking_column_exists(PDO $pdo, string $table, string $column): bool
 {

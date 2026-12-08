@@ -25,6 +25,10 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
    Perintah ini membuat database `kantinits`, schema, sesi Pagi/Siang/Sore, VIP Room 1-4,
    akun admin, dan data demo stand/menu. Setup bersifat idempotent, jadi aman dijalankan ulang.
 
+   **Alternatif tanpa command line:** buka phpMyAdmin > tab SQL > copas seluruh isi
+   `database/setup-full.sql` > Go. Hasilnya sama, termasuk akun admin default
+   (`admin` / `kantinits123` — segera diganti lewat menu Akun Admin).
+
 3. Buka `http://localhost/kantinits` untuk halaman publik, atau buat virtual host
    `kantinits.test` lewat menu Laragon >www > Add (Alias/Vhost) agar sesuai dengan pengembangan utama.
 
@@ -90,7 +94,7 @@ check-booking.php    Cek status booking via kode
 order-menu.php       Pemesanan menu dengan dropdown stand (hanya untuk booking yang disetujui)
 admin/               Dashboard, bookings, rooms, sessions, menu, kitchen, accounts, export
 app/                 Bootstrap, config, env, helpers, auth, booking, order, admin
-database/            schema.sql, setup.php, migrate-booking-biodata.php, seed-demo-stands.php, admin-account.php
+database/            schema.sql, setup-full.sql, setup.php, migrate-booking-biodata.php, seed-demo-stands.php, admin-account.php
 assets/              CSS dan JS
 ```
 
