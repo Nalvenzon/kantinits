@@ -1,10 +1,10 @@
-<?php $messages = flashes(); ?>
-<?php if ($messages !== []): ?>
+<?php $flashGroups = flashes(); ?>
+<?php if ($flashGroups !== []): ?>
     <div class="alert-stack" role="status" aria-live="polite">
-        <?php foreach ($messages as $type => $items): ?>
-            <?php foreach ($items as $message): ?>
-                <div class="alert alert-<?= e(in_array($type, ['success', 'error', 'warning', 'info'], true) ? $type : 'info') ?>">
-                    <?= e($message) ?>
+        <?php foreach ($flashGroups as $flashType => $flashMessages): ?>
+            <?php foreach ($flashMessages as $flashMessage): ?>
+                <div class="alert alert-<?= e(in_array($flashType, ['success', 'error', 'warning', 'info'], true) ? $flashType : 'info') ?>">
+                    <?= e($flashMessage) ?>
                 </div>
             <?php endforeach; ?>
         <?php endforeach; ?>
