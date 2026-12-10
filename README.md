@@ -19,11 +19,12 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
 2. Pastikan MySQL berjalan (Laragon > Start All), lalu jalankan setup database:
 
    ```bash
-   php database/setup.php --demo
+   php database/setup.php
    ```
 
    Perintah ini membuat database `kantinits`, schema, sesi Pagi/Siang/Sore, VIP Room 1-4,
-   akun admin, dan data demo stand/menu. Setup bersifat idempotent, jadi aman dijalankan ulang.
+   dan akun admin. Data stand dan menu sengaja dikosongkan sampai datanya fix; isi lewat
+   halaman Menu di panel admin. Setup bersifat idempotent, jadi aman dijalankan ulang.
 
    **Alternatif tanpa command line:** buka phpMyAdmin > tab SQL > copas seluruh isi
    `database/setup-full.sql` > Go. Hasilnya sama, termasuk akun admin default
@@ -41,7 +42,9 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
    php database/migrate-booking-biodata.php
    ```
 
-   Untuk menambah/memperbarui preset contoh stand dan menu saja:
+   Seeder preset stand/menu (`database/seed-demo-stands.php`) masih ada tapi array
+   `demo_stand_data()` sedang kosong. Kalau daftar stand dan menu sudah fix, isi array itu
+   lalu jalankan:
 
    ```bash
    php database/seed-demo-stands.php

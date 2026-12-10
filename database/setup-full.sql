@@ -149,38 +149,5 @@ INSERT IGNORE INTO sessions (name, sort_order) VALUES
 INSERT IGNORE INTO admins (username, password_hash, name) VALUES
     ('admin', '$2y$10$1mTSrvALVtJZbm9gGZ2H/eUapb5aw05Dz8TFS4vvDUyQSBnCJIA4m', 'Admin Kantin');
 
--- ---------------------------------------------------------------------------
--- Preset contoh stand dan menu
--- ---------------------------------------------------------------------------
-INSERT IGNORE INTO stands (name, category) VALUES
-    ('Bentok', 'Makanan'),
-    ('Lumpia Semarang Om Dewo', 'Makanan'),
-    ('Sambel Mbok Noermah', 'Makanan'),
-    ('Depot Es Teh Indonesia', 'Minuman'),
-    ('Bu Fatmah Nasi Rames', 'Makanan'),
-    ('Cendol Dawet Pak Sasawi', 'Minuman');
+-- Stand dan menu sengaja dikosongkan; isi lewat halaman Menu di panel admin.
 
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Jasuke Moza Large', 'Jasuke moza dengan topping melimpah', 14000 FROM stands WHERE name = 'Bentok';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Nasi Ayam Regular', 'Paket nasi ayam goreng khas Bentok', 14000 FROM stands WHERE name = 'Bentok';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Lumpia Original', 'Lumpia Semarang dengan saus khas', 12000 FROM stands WHERE name = 'Lumpia Semarang Om Dewo';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Lumpia Besar', 'Portion besar untuk sharing', 20000 FROM stands WHERE name = 'Lumpia Semarang Om Dewo';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Sambal Original', 'Sambal botol untuk pendamping makanan', 10000 FROM stands WHERE name = 'Sambel Mbok Noermah';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Nasi Pecel Komplit', 'Nasi pecel dengan rempeyek', 13000 FROM stands WHERE name = 'Sambel Mbok Noermah';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Es Teh Original', 'Teh manis dingin ukuran reguler', 8000 FROM stands WHERE name = 'Depot Es Teh Indonesia';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Lemon Tea', 'Teh dengan perasan lemon segar', 10000 FROM stands WHERE name = 'Depot Es Teh Indonesia';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Nasi Rames Ayam Bakar', 'Nasi, ayam bakar, sayur, dan lalapan', 15000 FROM stands WHERE name = 'Bu Fatmah Nasi Rames';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Nasi Rames Bandeng', 'Nasi dengan bandeng bakar khas Bu Fatmah', 18000 FROM stands WHERE name = 'Bu Fatmah Nasi Rames';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Cendol Dawet', 'Cendol, santan, dan gula aren', 9000 FROM stands WHERE name = 'Cendol Dawet Pak Sasawi';
-INSERT IGNORE INTO menu_items (stand_id, name, description, price)
-SELECT id, 'Es Gempol Pleret', 'Minuman tradisional dengan potongan gempol', 10000 FROM stands WHERE name = 'Cendol Dawet Pak Sasawi';
