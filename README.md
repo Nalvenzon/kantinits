@@ -31,6 +31,8 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
 
 3. Buka `http://localhost/kantinits` untuk halaman publik, atau buat virtual host
    `kantinits.test` lewat menu Laragon >www > Add (Alias/Vhost) agar sesuai dengan pengembangan utama.
+   Keduanya sama-sama didukung: link, CSS, dan redirect otomatis menyesuaikan diri apakah app
+   dijalankan dari subfolder atau dari document root.
 
 4. Kalau database-nya dibuat dari versi repo lama (misalnya kolom `nip`, `department`,
    `email`, `purpose` belum ada), jalankan migrasi:

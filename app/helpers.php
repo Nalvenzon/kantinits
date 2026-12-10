@@ -37,7 +37,36 @@ function url(string $path = ''): string
 {
     $base = rtrim((string) config('app.base_url'), '/');
 
+    if ($base === '') {
+        $base = app_base_path();
+    }
+
     return $base . '/' . ltrim($path, '/');
+}
+
+function app_base_path(): string
+{
+    static $base = null;
+
+    if ($base !== null) {
+        return $base;
+    }
+
+    $documentRoot = realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $appRoot = realpath(dirname(__DIR__));
+
+    if ($documentRoot === false || $appRoot === false) {
+        return $base = '';
+    }
+
+    $documentRoot = str_replace('\\', '/', $documentRoot);
+    $appRoot = str_replace('\\', '/', $appRoot);
+
+    if (stripos($appRoot, $documentRoot) !== 0) {
+        return $base = '';
+    }
+
+    return $base = rtrim(substr($appRoot, strlen($documentRoot)), '/');
 }
 
 function asset(string $path): string
