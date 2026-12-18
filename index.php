@@ -127,97 +127,142 @@ require __DIR__ . '/app/views/public_header.php';
             </div>
         </div>
 
-        <div class="booking-summary">
-            <div>
-                <strong><?= e(format_date_id($date)) ?></strong>
-                <span>Sesi <?= e($selectedSession['name']) ?></span>
-            </div>
-            <span>Status awal: Menunggu Konfirmasi</span>
+        <div class="booking-layout">
+            <form class="booking-form" method="post" action="<?= e(url('process-booking.php')) ?>">
+                <?= csrf_field() ?>
+                <input type="hidden" name="booking_date" value="<?= e($date) ?>">
+                <input type="hidden" name="session_id" value="<?= $sessionId ?>">
+
+                <div class="form-section">
+                    <h3 class="form-section-title">Kegiatan</h3>
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label for="room_id">VIP Room</label>
+                            <select id="room_id" name="room_id" required>
+                                <option value="">Pilih VIP Room yang tersedia</option>
+                                <?php foreach ($availableRooms as $room): ?>
+                                    <option value="<?= (int) $room['id'] ?>">
+                                        <?= e($room['name']) ?>
+                                        <?= $room['capacity'] !== null ? '— ' . (int) $room['capacity'] . ' orang' : '' ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?php if ($availableRooms === []): ?>
+                                <small>Tidak ada room tersedia untuk tanggal dan sesi ini.</small>
+                            <?php endif; ?>
+                        </div>
+
+                        <div class="field full">
+                            <label for="activity_title">Judul Kegiatan</label>
+                            <input id="activity_title" name="activity_title" value="<?= old_input('activity_title') ?>" maxlength="150" placeholder="Contoh: Rapat Koordinasi Kurikulum 2026" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3 class="form-section-title">Data Pemesan</h3>
+
+                    <div class="field" role="radiogroup" aria-label="Jenis Pemesan">
+                        <span class="field-label">Jenis Pemesan</span>
+                        <div class="segmented">
+                            <label class="segment">
+                                <input type="radio" name="visitor_type" value="internal" <?= old_input('visitor_type', 'internal') === 'external' ? '' : 'checked' ?>>
+                                <span class="segment-body">
+                                    <span class="segment-head"><span class="segment-mark"></span>Internal ITS</span>
+                                    <small>Warga ITS — NIP wajib diisi.</small>
+                                </span>
+                            </label>
+                            <label class="segment">
+                                <input type="radio" name="visitor_type" value="external" <?= old_input('visitor_type', 'internal') === 'external' ? 'checked' : '' ?>>
+                                <span class="segment-body">
+                                    <span class="segment-head"><span class="segment-mark"></span>Eksternal</span>
+                                    <small>Umum atau instansi — tanpa NIP.</small>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="customer_name">Nama Pemesan</label>
+                            <input id="customer_name" name="customer_name" value="<?= old_input('customer_name') ?>" maxlength="100" placeholder="Contoh: Ahmad Fauzi" autocomplete="name" required>
+                        </div>
+
+                        <div class="field" data-visitor-only="internal">
+                            <label for="nip">NIP</label>
+                            <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP" autocomplete="off">
+                            <small class="field-hint">Hanya untuk pemesan internal ITS.</small>
+                        </div>
+
+                        <div class="field full">
+                            <label for="department" data-department-label>Department / Unit</label>
+                            <input id="department" name="department" value="<?= old_input('department') ?>" maxlength="150" placeholder="Contoh: Department Teknik Informasi" autocomplete="organization" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="phone">No. Telepon</label>
+                            <input id="phone" name="phone" type="tel" value="<?= old_input('phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel" required>
+                        </div>
+
+                        <div class="field">
+                            <label for="pic_phone">No. PIC <span class="label-optional">opsional</span></label>
+                            <input id="pic_phone" name="pic_phone" type="tel" value="<?= old_input('pic_phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel">
+                            <small class="field-hint">Kosongkan jika sama dengan No. Telepon.</small>
+                        </div>
+
+                        <div class="field full">
+                            <label for="email">Email</label>
+                            <input id="email" name="email" type="email" value="<?= old_input('email') ?>" maxlength="150" placeholder="nama@email.com" autocomplete="email" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3 class="form-section-title">Keterangan Tambahan</h3>
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label for="purpose">Detail Kegiatan <span class="label-optional">opsional</span></label>
+                            <textarea id="purpose" name="purpose" maxlength="500" placeholder="Tambahan penjelasan mengenai kegiatan"><?= old_input('purpose') ?></textarea>
+                        </div>
+
+                        <div class="field full">
+                            <label for="notes">Catatan <span class="label-optional">opsional</span></label>
+                            <input id="notes" name="notes" value="<?= old_input('notes') ?>" maxlength="500" placeholder="Kebutuhan khusus atau keterangan tambahan">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <p>Setelah dikirim, kamu langsung diarahkan ke daftar stand untuk pesan menu.</p>
+                    <button class="button button-primary" type="submit" <?= $availableRooms === [] ? 'disabled' : '' ?>>Ajukan Booking &amp; Pilih Menu</button>
+                </div>
+            </form>
+
+            <aside class="recap">
+                <h3 class="recap-title">Ringkasan Booking</h3>
+                <div class="recap-item">
+                    <span class="recap-label">Tanggal</span>
+                    <strong class="recap-value"><?= e(format_date_id($date)) ?></strong>
+                </div>
+                <div class="recap-item">
+                    <span class="recap-label">Sesi</span>
+                    <strong class="recap-value">
+                        <?= e($selectedSession['name']) ?><?= $selectedSession['start_time'] !== null ? ' · ' . e(substr((string) $selectedSession['start_time'], 0, 5)) : '' ?>
+                    </strong>
+                </div>
+                <div class="recap-item">
+                    <span class="recap-label">VIP Room</span>
+                    <strong class="recap-value" id="recap-room">Belum dipilih</strong>
+                </div>
+                <div class="recap-item">
+                    <span class="recap-label">Jenis Pemesan</span>
+                    <strong class="recap-value" id="recap-visitor">Internal ITS</strong>
+                </div>
+                <p class="recap-note">
+                    Status awal <strong>Menunggu Konfirmasi</strong>. Pesanan menu langsung dibuat setelah form dikirim.
+                </p>
+            </aside>
         </div>
-
-        <form method="post" action="<?= e(url('process-booking.php')) ?>">
-            <?= csrf_field() ?>
-            <input type="hidden" name="booking_date" value="<?= e($date) ?>">
-            <input type="hidden" name="session_id" value="<?= $sessionId ?>">
-
-            <div class="form-grid">
-                <div class="field full">
-                    <label for="room_id">VIP Room</label>
-                    <select id="room_id" name="room_id" required>
-                        <option value="">Pilih VIP Room yang tersedia</option>
-                        <?php foreach ($availableRooms as $room): ?>
-                            <option value="<?= (int) $room['id'] ?>">
-                                <?= e($room['name']) ?>
-                                <?= $room['capacity'] !== null ? '— ' . (int) $room['capacity'] . ' orang' : '' ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                    <?php if ($availableRooms === []): ?>
-                        <small>Tidak ada room tersedia untuk tanggal dan sesi ini.</small>
-                    <?php endif; ?>
-                </div>
-
-                <div class="field">
-                    <label for="visitor_type">Jenis Pemesan</label>
-                    <select id="visitor_type" name="visitor_type" required>
-                        <option value="internal" <?= old_input('visitor_type', 'internal') === 'external' ? '' : 'selected' ?>>Internal (Warga ITS) — pakai NIP</option>
-                        <option value="external" <?= old_input('visitor_type', 'internal') === 'external' ? 'selected' : '' ?>>Eksternal (Umum/Instansi) — tanpa NIP</option>
-                    </select>
-                </div>
-
-                <div class="field">
-                    <label for="activity_title">Judul Kegiatan</label>
-                    <input id="activity_title" name="activity_title" value="<?= old_input('activity_title') ?>" maxlength="150" placeholder="Contoh: Rapat Koordinasi Kurikulum 2026" required>
-                </div>
-
-                <div class="field" data-visitor-only="internal">
-                    <label for="nip">NIP</label>
-                    <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP" autocomplete="off">
-                    <small class="field-hint">Hanya untuk pemesan internal ITS.</small>
-                </div>
-
-                <div class="field">
-                    <label for="customer_name">Nama</label>
-                    <input id="customer_name" name="customer_name" value="<?= old_input('customer_name') ?>" maxlength="100" placeholder="Contoh: Ahmad Fauzi" autocomplete="name" required>
-                </div>
-
-                <div class="field">
-                    <label for="phone">No. Telepon</label>
-                    <input id="phone" name="phone" type="tel" value="<?= old_input('phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel" required>
-                </div>
-
-                <div class="field">
-                    <label for="pic_phone">No. PIC</label>
-                    <input id="pic_phone" name="pic_phone" type="tel" value="<?= old_input('pic_phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel">
-                    <small class="field-hint">Nomor penanggung jawab kegiatan. Kosongkan jika sama dengan No. Telepon di atas.</small>
-                </div>
-
-                <div class="field">
-                    <label for="email">Email</label>
-                    <input id="email" name="email" type="email" value="<?= old_input('email') ?>" maxlength="150" placeholder="nama@email.com" autocomplete="email" required>
-                </div>
-
-                <div class="field full">
-                    <label for="department" data-department-label>Dari Department</label>
-                    <input id="department" name="department" value="<?= old_input('department') ?>" maxlength="150" placeholder="Contoh: Department Teknik Informasi" autocomplete="organization" required>
-                </div>
-
-                <div class="field full">
-                    <label for="purpose">Detail Kegiatan <span style="font-weight: 400; color: var(--muted)">(opsional)</span></label>
-                    <textarea id="purpose" name="purpose" maxlength="500" placeholder="Tambahan penjelasan mengenai kegiatan"><?= old_input('purpose') ?></textarea>
-                </div>
-
-                <div class="field full">
-                    <label for="notes">Catatan <span style="font-weight: 400; color: var(--muted)">(opsional)</span></label>
-                    <input id="notes" name="notes" value="<?= old_input('notes') ?>" maxlength="500" placeholder="Kebutuhan khusus atau keterangan tambahan">
-                </div>
-            </div>
-
-            <div class="form-actions">
-                <p>Setelah form dikirim, kamu langsung diarahkan ke daftar stand untuk memesan menu.</p>
-                <button class="button button-primary" type="submit" <?= $availableRooms === [] ? 'disabled' : '' ?>>Ajukan Booking &amp; Pilih Menu</button>
-            </div>
-        </form>
     </section>
 <?php endif; ?>
 

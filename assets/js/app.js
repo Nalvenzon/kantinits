@@ -2,6 +2,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const bookingForm = document.querySelector('#booking-form');
     const roomSelect = document.querySelector('#room_id');
     const roomButtons = document.querySelectorAll('[data-room-id]');
+    const recapRoom = document.querySelector('#recap-room');
+    const recapVisitor = document.querySelector('#recap-visitor');
+
+    const syncRoomRecap = () => {
+        if (!recapRoom || !roomSelect) return;
+        const option = roomSelect.selectedOptions[0];
+        recapRoom.textContent = roomSelect.value && option ? option.textContent.trim() : 'Belum dipilih';
+    };
+
+    const markSelectedCard = () => {
+        roomButtons.forEach((button) => {
+            const card = button.closest('.room-card');
+            if (card) card.classList.toggle('is-selected', button.dataset.roomId === roomSelect?.value);
+        });
+    };
+
+    roomSelect?.addEventListener('change', () => {
+        syncRoomRecap();
+        markSelectedCard();
+    });
+    syncRoomRecap();
+    markSelectedCard();
 
     roomButtons.forEach((button) => {
         button.addEventListener('click', () => {
@@ -17,14 +39,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    const visitorSelect = document.querySelector('#visitor_type');
+    const visitorInputs = Array.from(document.querySelectorAll('input[name="visitor_type"]'));
     const nipField = document.querySelector('[data-visitor-only="internal"]');
     const nipInput = document.querySelector('#nip');
     const departmentInput = document.querySelector('#department');
     const departmentLabel = document.querySelector('[data-department-label]');
 
     const applyVisitorType = () => {
-        const isInternal = !visitorSelect || visitorSelect.value !== 'external';
+        const isInternal = !visitorInputs.some((input) => input.checked)
+            || visitorInputs.find((input) => input.checked)?.value !== 'external';
 
         if (nipField) nipField.hidden = !isInternal;
         if (nipInput) {
@@ -32,16 +55,17 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isInternal) nipInput.value = '';
         }
         if (departmentLabel) {
-            departmentLabel.textContent = isInternal ? 'Dari Department / Unit' : 'Instansi / Perusahaan';
+            departmentLabel.textContent = isInternal ? 'Department / Unit' : 'Instansi / Perusahaan';
         }
         if (departmentInput) {
             departmentInput.placeholder = isInternal
                 ? 'Contoh: Department Teknik Informasi'
                 : 'Contoh: PT Sintek Energi Nusantara';
         }
+        if (recapVisitor) recapVisitor.textContent = isInternal ? 'Internal ITS' : 'Eksternal';
     };
 
-    visitorSelect?.addEventListener('change', applyVisitorType);
+    visitorInputs.forEach((input) => input.addEventListener('change', applyVisitorType));
     applyVisitorType();
 
     const cartForm = document.querySelector('#order-form');
