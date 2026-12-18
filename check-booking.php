@@ -51,15 +51,25 @@ require __DIR__ . '/app/views/public_header.php';
 
         <div class="detail-grid">
             <div class="detail-item">
-                <span>NIP</span>
-                <strong><?= e($booking['nip']) ?></strong>
+                <span>Jenis Pemesan</span>
+                <strong><?= e(visitor_type_label((string) $booking['visitor_type'])) ?></strong>
+            </div>
+            <?php if ((string) $booking['visitor_type'] === 'internal'): ?>
+                <div class="detail-item">
+                    <span>NIP</span>
+                    <strong><?= e($booking['nip']) ?></strong>
+                </div>
+            <?php endif; ?>
+            <div class="detail-item">
+                <span>Judul Kegiatan</span>
+                <strong><?= e($booking['activity_title']) ?></strong>
             </div>
             <div class="detail-item">
                 <span>Nama</span>
                 <strong><?= e($booking['customer_name']) ?></strong>
             </div>
             <div class="detail-item">
-                <span>Dari Department</span>
+                <span><?= (string) $booking['visitor_type'] === 'external' ? 'Instansi / Perusahaan' : 'Dari Department' ?></span>
                 <strong><?= e($booking['department']) ?></strong>
             </div>
             <div class="detail-item">
@@ -67,19 +77,27 @@ require __DIR__ . '/app/views/public_header.php';
                 <strong><?= e($booking['phone']) ?></strong>
             </div>
             <div class="detail-item">
+                <span>No. PIC</span>
+                <strong><?= e($booking['pic_phone'] ?: $booking['phone']) ?></strong>
+            </div>
+            <div class="detail-item">
                 <span>Email</span>
                 <strong><?= e($booking['email']) ?></strong>
             </div>
-            <div class="detail-item full">
-                <span>Keperluan</span>
-                <strong><?= nl2br(e($booking['purpose'])) ?></strong>
-            </div>
+            <?php if ((string) $booking['purpose'] !== ''): ?>
+                <div class="detail-item full">
+                    <span>Detail Kegiatan</span>
+                    <strong><?= nl2br(e($booking['purpose'])) ?></strong>
+                </div>
+            <?php endif; ?>
         </div>
 
         <?php if ($booking['status'] === 'pending'): ?>
             <div class="alert alert-info" style="margin-top: 22px">
                 Booking kamu sedang diperiksa admin. Room ditahan sementara untuk booking ini sampai disetujui atau ditolak.
+                Stand dan menu sudah bisa dipilih sekarang.
             </div>
+            <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pilih Stand &amp; Pesan Menu</a>
         <?php elseif ($booking['status'] === 'approved'): ?>
             <div class="alert alert-success" style="margin-top: 22px">
                 Booking sudah disetujui. Kamu sekarang bisa memilih stand dan menu.
@@ -114,7 +132,12 @@ require __DIR__ . '/app/views/public_header.php';
                     <?php foreach ($orders as $order): ?>
                         <tr>
                             <td><strong><?= e($order['code']) ?></strong></td>
-                            <td><?= (int) $order['item_count'] ?> item</td>
+                            <td>
+                                <?= (int) $order['item_count'] ?> item
+                                <?php if ((int) $order['shortage_count'] > 0): ?>
+                                    <span class="badge badge-warning">Sebagian Diganti</span>
+                                <?php endif; ?>
+                            </td>
                             <td><?= e(format_rupiah((int) $order['total'])) ?></td>
                             <td><span class="badge badge-<?= e(order_status_class($order['status'])) ?>"><?= e(order_status_label($order['status'])) ?></span></td>
                             <td><?= e(date('d/m/Y H:i', strtotime($order['created_at']))) ?></td>

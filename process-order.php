@@ -20,7 +20,15 @@ try {
         ? json_decode($_POST['items_json'], true, 512, JSON_THROW_ON_ERROR)
         : [];
 
-    $order = order_create($bookingCode, $rawItems, input_string('notes', 500));
+    $rawSubstitutes = isset($_POST['substitutes_json']) && is_string($_POST['substitutes_json'])
+        ? json_decode($_POST['substitutes_json'], true, 512, JSON_THROW_ON_ERROR)
+        : [];
+
+    if (!is_array($rawSubstitutes) || count($rawSubstitutes) > 50) {
+        throw new OrderException('Data menu pengganti tidak valid.');
+    }
+
+    $order = order_create($bookingCode, $rawItems, input_string('notes', 500), $rawSubstitutes);
     redirect('order-success.php?code=' . urlencode($order['code']));
 } catch (OrderException $exception) {
     flash('error', $exception->getMessage());

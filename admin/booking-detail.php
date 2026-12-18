@@ -73,13 +73,16 @@ require __DIR__ . '/../app/views/admin_header.php';
     </div>
 
     <div class="detail-grid">
-        <div class="detail-item"><span>NIP</span><strong><?= e($booking['nip']) ?></strong></div>
+        <div class="detail-item"><span>Jenis Pemesan</span><strong><?= e(visitor_type_label((string) $booking['visitor_type'])) ?></strong></div>
+        <div class="detail-item"><span>NIP</span><strong><?= e($booking['nip'] ?: '— (pemesan eksternal)') ?></strong></div>
         <div class="detail-item"><span>Nama</span><strong><?= e($booking['customer_name']) ?></strong></div>
-        <div class="detail-item"><span>Dari Department</span><strong><?= e($booking['department']) ?></strong></div>
+        <div class="detail-item"><span><?= (string) $booking['visitor_type'] === 'external' ? 'Instansi / Perusahaan' : 'Dari Department' ?></span><strong><?= e($booking['department']) ?></strong></div>
         <div class="detail-item"><span>No. Telepon</span><strong><?= e($booking['phone']) ?></strong></div>
+        <div class="detail-item"><span>No. PIC</span><strong><?= e($booking['pic_phone'] ?: $booking['phone']) ?></strong></div>
         <div class="detail-item"><span>Email</span><strong><?= e($booking['email']) ?></strong></div>
         <div class="detail-item"><span>VIP Room</span><strong><?= e($booking['room_name']) ?></strong></div>
-        <div class="detail-item full"><span>Keperluan</span><strong><?= nl2br(e($booking['purpose'])) ?></strong></div>
+        <div class="detail-item full"><span>Judul Kegiatan</span><strong><?= e($booking['activity_title']) ?></strong></div>
+        <div class="detail-item full"><span>Detail Kegiatan</span><strong><?= nl2br(e($booking['purpose'] ?: 'Tidak ada detail tambahan')) ?></strong></div>
         <div class="detail-item"><span>Tanggal</span><strong><?= e(format_date_id($booking['booking_date'])) ?></strong></div>
         <div class="detail-item"><span>Sesi</span><strong><?= e($booking['session_name']) ?><?= $booking['start_time'] !== null ? ' · ' . e(substr((string) $booking['start_time'], 0, 5)) : '' ?></strong></div>
         <div class="detail-item full"><span>Catatan</span><strong><?= e($booking['notes'] ?: 'Tidak ada catatan') ?></strong></div>
@@ -134,16 +137,31 @@ require __DIR__ . '/../app/views/admin_header.php';
     </div>
 
     <?php if ($orders === []): ?>
-        <div class="empty-state"><strong>Belum ada pesanan menu</strong>Customer dapat memesan menu setelah booking disetujui.</div>
+        <div class="empty-state"><strong>Belum ada pesanan menu</strong>Customer bisa langsung memilih stand dan menu begitu booking diajukan.</div>
     <?php else: ?>
         <div class="table-wrap">
             <table>
                 <thead><tr><th>Kode Pesanan</th><th>Item</th><th>Total</th><th>Status</th><th>Waktu</th></tr></thead>
                 <tbody>
                     <?php foreach ($orders as $order): ?>
+                        <?php $detail = order_find_by_id((int) $order['id']); ?>
                         <tr>
                             <td><strong><?= e($order['code']) ?></strong></td>
-                            <td><?= (int) $order['item_count'] ?> item</td>
+                            <td>
+                                <?= (int) $order['item_count'] ?> item
+                                <?php if ((int) $order['shortage_count'] > 0): ?>
+                                    <span class="badge badge-warning">Stok Kurang</span>
+                                <?php endif; ?>
+                                <?php foreach ($detail['items'] as $item): ?>
+                                    <br><small style="color: var(--muted)">
+                                        <?= e($item['item_name']) ?> × <?= (int) $item['quantity'] ?>
+                                        <?php if ((int) $item['requested_quantity'] > (int) $item['quantity']): ?>
+                                            (dipesan <?= (int) $item['requested_quantity'] ?>)
+                                        <?php endif; ?>
+                                        <?= $item['replaces_item'] !== null ? ' — pengganti ' . e($item['replaces_item']) : '' ?>
+                                    </small>
+                                <?php endforeach; ?>
+                            </td>
                             <td><?= e(format_rupiah((int) $order['total'])) ?></td>
                             <td><span class="badge badge-<?= e(order_status_class($order['status'])) ?>"><?= e(order_status_label($order['status'])) ?></span></td>
                             <td><?= e(date('d/m/Y H:i', strtotime($order['created_at']))) ?></td>

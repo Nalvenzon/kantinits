@@ -100,20 +100,40 @@ function booking_create(array $input): array
     $date = (string) ($input['booking_date'] ?? '');
     $sessionId = (int) ($input['session_id'] ?? 0);
     $roomId = (int) ($input['room_id'] ?? 0);
+    $visitorType = strtolower(trim((string) ($input['visitor_type'] ?? 'internal')));
+    $activityTitle = trim((string) ($input['activity_title'] ?? ''));
     $nip = trim((string) ($input['nip'] ?? ''));
     $customerName = trim((string) ($input['customer_name'] ?? ''));
     $department = trim((string) ($input['department'] ?? ''));
     $phone = trim((string) ($input['phone'] ?? ''));
+    $picPhone = trim((string) ($input['pic_phone'] ?? ''));
     $email = strtolower(trim((string) ($input['email'] ?? '')));
     $purpose = trim((string) ($input['purpose'] ?? ''));
     $notes = trim((string) ($input['notes'] ?? ''));
+
+    if (!in_array($visitorType, ['internal', 'external'], true)) {
+        throw new BookingException('Jenis pemesan tidak valid.');
+    }
 
     if (!valid_future_date($date)) {
         throw new BookingException('Tanggal booking tidak valid.');
     }
 
-    if ($nip === '' || !preg_match('/^[A-Za-z0-9\-\/.]{5,30}$/', $nip)) {
-        throw new BookingException('NIP wajib diisi dengan benar.');
+    if ($activityTitle === '' || mb_strlen($activityTitle) < 3) {
+        throw new BookingException('Judul kegiatan wajib diisi.');
+    }
+
+    if (mb_strlen($activityTitle) > 150) {
+        throw new BookingException('Judul kegiatan maksimal 150 karakter.');
+    }
+
+    // NIP hanya berlaku untuk warga ITS (internal). Pemesan eksternal tidak pakai NIP.
+    if ($visitorType === 'internal' && ($nip === '' || !preg_match('/^[A-Za-z0-9\-\/.]{5,30}$/', $nip))) {
+        throw new BookingException('NIP wajib diisi dengan benar untuk pemesan internal.');
+    }
+
+    if ($visitorType === 'external') {
+        $nip = '';
     }
 
     if ($customerName === '' || mb_strlen($customerName) < 2) {
@@ -121,19 +141,29 @@ function booking_create(array $input): array
     }
 
     if ($department === '' || mb_strlen($department) < 2) {
-        throw new BookingException('Department wajib diisi.');
+        throw new BookingException($visitorType === 'internal'
+            ? 'Unit atau fakultas asal wajib diisi.'
+            : 'Instansi atau perusahaan asal wajib diisi.');
     }
 
     if (!preg_match('/^[0-9+()\-\s]{8,30}$/', $phone)) {
         throw new BookingException('Nomor telepon tidak valid.');
     }
 
+    if ($picPhone === '') {
+        $picPhone = $phone;
+    }
+
+    if (!preg_match('/^[0-9+()\-\s]{8,30}$/', $picPhone)) {
+        throw new BookingException('Nomor PIC tidak valid.');
+    }
+
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) {
         throw new BookingException('Email tidak valid.');
     }
 
-    if ($purpose === '' || mb_strlen($purpose) < 3) {
-        throw new BookingException('Keperluan wajib diisi.');
+    if (mb_strlen($purpose) > 500) {
+        throw new BookingException('Detail kegiatan maksimal 500 karakter.');
     }
 
     if (mb_strlen($notes) > 500) {
@@ -172,16 +202,20 @@ function booking_create(array $input): array
         $code = booking_code();
         $insert = $pdo->prepare('
             INSERT INTO bookings (
-                code, nip, customer_name, department, phone, email, purpose, notes,
+                code, visitor_type, activity_title, nip, customer_name, department,
+                phone, pic_phone, email, purpose, notes,
                 booking_date, session_id, room_id, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ');
         $insert->execute([
             $code,
+            $visitorType,
+            $activityTitle,
             $nip,
             $customerName,
             $department,
             $phone,
+            $picPhone,
             $email,
             $purpose,
             $notes !== '' ? $notes : null,
@@ -284,8 +318,9 @@ function booking_list(array $filters = []): array
     }
 
     if (!empty($filters['search'])) {
-        $where[] = '(b.code LIKE ? OR b.nip LIKE ? OR b.customer_name LIKE ? OR b.department LIKE ? OR b.email LIKE ?)';
+        $where[] = '(b.code LIKE ? OR b.nip LIKE ? OR b.customer_name LIKE ? OR b.department LIKE ? OR b.email LIKE ? OR b.activity_title LIKE ?)';
         $search = '%' . $filters['search'] . '%';
+        $params[] = $search;
         $params[] = $search;
         $params[] = $search;
         $params[] = $search;

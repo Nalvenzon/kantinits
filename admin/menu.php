@@ -28,12 +28,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             flash('success', 'Data stand berhasil disimpan.');
         } elseif ($type === 'item') {
+            $stockInput = input_string('stock', 5);
+            if ($stockInput !== '' && !ctype_digit($stockInput)) {
+                throw new AdminDataException('Stok menu harus berupa angka, atau dikosongkan jika tidak dibatasi.');
+            }
+
             admin_save_menu_item(
                 (int) input_string('item_id', 10),
                 (int) input_string('stand_id', 10),
                 input_string('name', 120),
                 input_string('description', 255),
                 (int) input_string('price', 9),
+                $stockInput === '' ? null : (int) $stockInput,
                 isset($_POST['active']),
                 isset($_POST['sold_out'])
             );
@@ -61,7 +67,7 @@ require __DIR__ . '/../app/views/admin_header.php';
     <div>
         <span class="eyebrow">Katalog</span>
         <h1>Stand & Menu</h1>
-        <p>Kelola daftar stand, harga menu, ketersediaan, dan status terjual habis.</p>
+        <p>Kelola daftar stand, harga menu, stok harian, ketersediaan, dan status terjual habis.</p>
     </div>
 </div>
 
@@ -93,6 +99,10 @@ require __DIR__ . '/../app/views/admin_header.php';
                 <div class="field"><label for="item_stand">Stand</label><select id="item_stand" name="stand_id" required><?php foreach ($stands as $stand): ?><option value="<?= (int) $stand['id'] ?>"><?= e($stand['name']) ?></option><?php endforeach; ?></select></div>
                 <div class="field"><label for="item_name">Nama Menu</label><input id="item_name" name="name" maxlength="120" required></div>
                 <div class="field"><label for="item_price">Harga</label><input id="item_price" name="price" type="number" min="0" max="100000000" required></div>
+                <div class="field">
+                    <label for="item_stock">Stok</label>
+                    <input id="item_stock" name="stock" type="number" min="0" max="9999" placeholder="Kosongkan = tidak dibatasi">
+                </div>
                 <div class="field"><label for="item_description">Deskripsi</label><input id="item_description" name="description" maxlength="255"></div>
                 <div class="field full" style="display: flex; gap: 20px; flex-wrap: wrap">
                     <label style="display: flex; align-items: center; gap: 8px"><input type="checkbox" name="active" checked style="width: 18px; min-height: 18px"> Menu aktif</label>
@@ -141,13 +151,14 @@ require __DIR__ . '/../app/views/admin_header.php';
     <div class="section-title"><div><h2>Daftar Menu</h2><p>Menu nonaktif atau terjual habis tidak bisa dipesan.</p></div></div>
     <div class="table-wrap">
         <table>
-            <thead><tr><th>Menu</th><th>Stand</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Menu</th><th>Stand</th><th>Harga</th><th>Stok</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
                 <?php foreach ($items as $item): ?>
                     <tr>
                         <td><strong><?= e($item['name']) ?></strong><br><small style="color: var(--muted)"><?= e($item['description'] ?: 'Tanpa deskripsi') ?></small></td>
                         <td><?= e($item['stand_name']) ?></td>
                         <td><?= e(format_rupiah((int) $item['price'])) ?></td>
+                        <td><?= $item['stock'] === null ? '<span style="color: var(--muted)">Tidak dibatasi</span>' : e((int) $item['stock'] . ' porsi') ?></td>
                         <td>
                             <span class="badge badge-<?= (int) $item['sold_out'] === 1 ? 'danger' : ((int) $item['active'] === 1 ? 'success' : 'muted') ?>">
                                 <?= (int) $item['sold_out'] === 1 ? 'Terjual Habis' : ((int) $item['active'] === 1 ? 'Tersedia' : 'Nonaktif') ?>
@@ -163,6 +174,11 @@ require __DIR__ . '/../app/views/admin_header.php';
                                     <div class="field"><label>Stand</label><select name="stand_id"><?php foreach ($stands as $stand): ?><option value="<?= (int) $stand['id'] ?>" <?= (int) $stand['id'] === (int) $item['stand_id'] ? 'selected' : '' ?>><?= e($stand['name']) ?></option><?php endforeach; ?></select></div>
                                     <div class="field" style="margin-top: 9px"><label>Nama Menu</label><input name="name" value="<?= e($item['name']) ?>" maxlength="120" required></div>
                                     <div class="field" style="margin-top: 9px"><label>Harga</label><input name="price" type="number" min="0" max="100000000" value="<?= (int) $item['price'] ?>" required></div>
+                                    <div class="field" style="margin-top: 9px">
+                                        <label>Stok</label>
+                                        <input name="stock" type="number" min="0" max="9999" value="<?= $item['stock'] === null ? '' : (int) $item['stock'] ?>" placeholder="Kosongkan = tidak dibatasi">
+                                        <small style="color: var(--muted)">Sisa porsi untuk pemesanan harian. Pesanan yang melebihi stok akan diganti menu lain.</small>
+                                    </div>
                                     <div class="field" style="margin-top: 9px"><label>Deskripsi</label><input name="description" value="<?= e($item['description'] ?? '') ?>" maxlength="255"></div>
                                     <div style="display: flex; gap: 16px; margin-top: 9px; flex-wrap: wrap">
                                         <label style="display: flex; align-items: center; gap: 7px; font-size: 13px"><input type="checkbox" name="active" style="width: 18px; min-height: 18px" <?= (int) $item['active'] === 1 ? 'checked' : '' ?>> Aktif</label>

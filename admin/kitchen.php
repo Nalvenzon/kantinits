@@ -77,15 +77,30 @@ require __DIR__ . '/../app/views/admin_header.php';
                     <?php foreach ($orders as $order): ?>
                         <tr>
                             <td><strong><?= e($order['code']) ?></strong><br><small style="color: var(--muted)"><?= e(date('d/m/Y H:i', strtotime($order['created_at']))) ?></small></td>
-                            <td><?= e($order['booking_code']) ?><br><small style="color: var(--muted)"><?= e($order['room_name']) ?> · <?= e($order['session_name']) ?></small></td>
+                            <td><?= e($order['booking_code']) ?> <span class="badge badge-<?= e(booking_status_class((string) $order['booking_status'])) ?>"><?= e(booking_status_label((string) $order['booking_status'])) ?></span><br><small style="color: var(--muted)"><?= e($order['room_name']) ?> · <?= e($order['session_name']) ?><?= $order['activity_title'] !== '' ? ' · ' . e($order['activity_title']) : '' ?></small></td>
                             <td><?= e($order['customer_name']) ?><br><small style="color: var(--muted)"><?= e($order['department']) ?></small></td>
                             <td>
                                 <details>
-                                    <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700"><?= (int) $order['item_count'] ?> item</summary>
+                                    <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700">
+                                        <?= (int) $order['item_count'] ?> item
+                                        <?php if ((int) $order['shortage_count'] > 0): ?>
+                                            <span class="badge badge-warning">Stok Kurang</span>
+                                        <?php endif; ?>
+                                    </summary>
                                     <?php $detail = order_find_by_id((int) $order['id']); ?>
                                     <ul style="padding-left: 18px; margin-top: 8px; font-size: 12px">
                                         <?php foreach ($detail['items'] as $item): ?>
-                                            <li><?= e($item['item_name']) ?> × <?= (int) $item['quantity'] ?></li>
+                                            <li>
+                                                <?= e($item['item_name']) ?> × <?= (int) $item['quantity'] ?>
+                                                <?php if ($item['replaces_item'] !== null): ?>
+                                                    <br><small style="color: var(--orange-dark)">pengganti <?= e($item['replaces_item']) ?></small>
+                                                <?php elseif ((int) $item['requested_quantity'] > (int) $item['quantity']): ?>
+                                                    <br><small style="color: var(--orange-dark)">dipesan <?= (int) $item['requested_quantity'] ?></small>
+                                                <?php endif; ?>
+                                                <?php if ($item['substitute_note'] !== null): ?>
+                                                    <br><small style="color: var(--muted)"><?= e($item['substitute_note']) ?></small>
+                                                <?php endif; ?>
+                                            </li>
                                         <?php endforeach; ?>
                                     </ul>
                                     <?php if ($order['notes'] !== null): ?><p style="max-width: 220px; font-size: 12px; color: var(--muted)">Catatan: <?= e($order['notes']) ?></p><?php endif; ?>

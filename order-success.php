@@ -38,7 +38,15 @@ require __DIR__ . '/app/views/public_header.php';
                 <tbody>
                     <?php foreach ($order['items'] as $item): ?>
                         <tr>
-                            <td><?= e($item['item_name']) ?></td>
+                            <td>
+                                <?= e($item['item_name']) ?>
+                                <?php if ($item['replaces_item'] !== null): ?>
+                                    <br><small style="color: var(--orange-dark)">Menu pengganti <?= e($item['replaces_item']) ?></small>
+                                <?php endif; ?>
+                                <?php if ($item['substitute_note'] !== null): ?>
+                                    <br><small style="color: var(--muted)"><?= e($item['substitute_note']) ?></small>
+                                <?php endif; ?>
+                            </td>
                             <td><?= e(format_rupiah((int) $item['unit_price'])) ?></td>
                             <td><?= (int) $item['quantity'] ?></td>
                             <td><strong><?= e(format_rupiah((int) $item['subtotal'])) ?></strong></td>
@@ -56,9 +64,16 @@ require __DIR__ . '/app/views/public_header.php';
             <div class="alert alert-info" style="margin-top: 18px"><strong>Catatan:</strong> <?= e($order['notes']) ?></div>
         <?php endif; ?>
 
-        <div class="alert alert-success" style="margin-top: 18px">
-            Pesanan sudah masuk ke monitor dapur. Simpan kode pesanan untuk pengecekan.
-        </div>
+        <?php if ((string) ($order['booking_status'] ?? '') === 'pending'): ?>
+            <div class="alert alert-info" style="margin-top: 18px">
+                Pesanan sudah tercatat. Menu mulai diproses dapur setelah booking <?= e($order['booking_code']) ?> disetujui admin.
+                Simpan kode pesanan untuk pengecekan.
+            </div>
+        <?php else: ?>
+            <div class="alert alert-success" style="margin-top: 18px">
+                Pesanan sudah masuk ke monitor dapur. Simpan kode pesanan untuk pengecekan.
+            </div>
+        <?php endif; ?>
 
         <div class="form-actions">
             <a class="button button-secondary" href="<?= e(url('check-booking.php?code=' . urlencode($order['booking_code']))) ?>">Cek Booking</a>

@@ -17,14 +17,43 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const visitorSelect = document.querySelector('#visitor_type');
+    const nipField = document.querySelector('[data-visitor-only="internal"]');
+    const nipInput = document.querySelector('#nip');
+    const departmentInput = document.querySelector('#department');
+    const departmentLabel = document.querySelector('[data-department-label]');
+
+    const applyVisitorType = () => {
+        const isInternal = !visitorSelect || visitorSelect.value !== 'external';
+
+        if (nipField) nipField.hidden = !isInternal;
+        if (nipInput) {
+            nipInput.required = isInternal;
+            if (!isInternal) nipInput.value = '';
+        }
+        if (departmentLabel) {
+            departmentLabel.textContent = isInternal ? 'Dari Department / Unit' : 'Instansi / Perusahaan';
+        }
+        if (departmentInput) {
+            departmentInput.placeholder = isInternal
+                ? 'Contoh: Department Teknik Informasi'
+                : 'Contoh: PT Sintek Energi Nusantara';
+        }
+    };
+
+    visitorSelect?.addEventListener('change', applyVisitorType);
+    applyVisitorType();
+
     const cartForm = document.querySelector('#order-form');
     if (!cartForm) return;
 
     const cart = new Map();
+    const substitutions = new Map();
     const cartList = document.querySelector('#cart-list');
     const cartEmpty = document.querySelector('#cart-empty');
     const cartTotal = document.querySelector('#cart-total');
     const itemsInput = document.querySelector('#items_json');
+    const substitutesInput = document.querySelector('#substitutes_json');
     const submitButton = document.querySelector('#submit-order');
 
     const currency = new Intl.NumberFormat('id-ID', {
@@ -33,14 +62,51 @@ document.addEventListener('DOMContentLoaded', () => {
         maximumFractionDigits: 0,
     });
 
+    const parseRemaining = (raw) => (raw === undefined || raw === '' ? null : Number(raw));
+    const fulfilledQuantity = (quantity, remaining) => (remaining === null ? quantity : Math.min(quantity, remaining));
+
+    const menuItems = Array.from(document.querySelectorAll('[data-menu-item]')).map((button) => ({
+        id: button.dataset.menuItem,
+        name: button.dataset.name ?? '',
+        price: Number(button.dataset.price ?? 0),
+        stand: button.dataset.stand ?? '',
+        remaining: parseRemaining(button.dataset.remaining),
+    }));
+
+    const menuById = new Map(menuItems.map((item) => [item.id, item]));
+
+    const shortageOf = (item) => Math.max(0, item.quantity - fulfilledQuantity(item.quantity, item.remaining));
+
+    const substituteOptions = (item) => {
+        const sameStand = [];
+        const others = [];
+
+        menuItems.forEach((candidate) => {
+            if (candidate.id === item.id) return;
+            if (candidate.remaining !== null && candidate.remaining <= 0) return;
+
+            (candidate.stand === item.stand ? sameStand : others).push(candidate);
+        });
+
+        return [...sameStand, ...others];
+    };
+
     const renderCart = () => {
         cartList.replaceChildren();
         let total = 0;
         let itemCount = 0;
 
         cart.forEach((item, id) => {
-            total += item.price * item.quantity;
+            const shortfall = shortageOf(item);
+            const chosen = substitutions.get(id);
+            const substitute = chosen ? menuById.get(String(chosen)) : null;
+
+            total += item.price * fulfilledQuantity(item.quantity, item.remaining);
             itemCount += item.quantity;
+
+            if (shortfall > 0 && substitute) {
+                total += substitute.price * fulfilledQuantity(shortfall, substitute.remaining);
+            }
 
             const row = document.createElement('div');
             row.className = 'cart-item';
@@ -52,6 +118,38 @@ document.addEventListener('DOMContentLoaded', () => {
             price.textContent = `${currency.format(item.price)} / item`;
             info.append(name, price);
 
+            if (shortfall > 0) {
+                const shortage = document.createElement('div');
+                shortage.className = 'cart-shortage';
+
+                const hint = document.createElement('small');
+                hint.textContent = item.remaining === null
+                    ? ''
+                    : `Sisa stok tanggal ini ${item.remaining} porsi. ${shortfall} porsi akan diganti.`;
+
+                const select = document.createElement('select');
+                select.dataset.substituteFor = id;
+                select.setAttribute('aria-label', `Menu pengganti untuk ${item.name}`);
+
+                const fallback = document.createElement('option');
+                fallback.value = '';
+                fallback.textContent = 'Biarkan dapur yang memilihkan';
+                select.append(fallback);
+
+                substituteOptions(item).forEach((candidate) => {
+                    const option = document.createElement('option');
+                    option.value = candidate.id;
+                    option.textContent = candidate.remaining === null
+                        ? `${candidate.name} — ${currency.format(candidate.price)}`
+                        : `${candidate.name} — ${currency.format(candidate.price)} (sisa ${candidate.remaining})`;
+                    select.append(option);
+                });
+
+                if (chosen) select.value = String(chosen);
+                shortage.append(hint, select);
+                info.append(shortage);
+            }
+
             const controls = document.createElement('div');
             controls.className = 'cart-controls';
 
@@ -61,7 +159,10 @@ document.addEventListener('DOMContentLoaded', () => {
             minus.setAttribute('aria-label', `Kurangi ${item.name}`);
             minus.addEventListener('click', () => {
                 item.quantity -= 1;
-                if (item.quantity <= 0) cart.delete(id);
+                if (item.quantity <= 0) {
+                    cart.delete(id);
+                    substitutions.delete(id);
+                }
                 renderCart();
             });
 
@@ -88,9 +189,30 @@ document.addEventListener('DOMContentLoaded', () => {
         itemsInput.value = JSON.stringify(
             Array.from(cart.entries()).map(([id, item]) => ({ id: Number(id), quantity: item.quantity }))
         );
+
+        const payload = {};
+        cart.forEach((item, id) => {
+            const chosen = substitutions.get(id);
+            if (shortageOf(item) > 0 && chosen) payload[id] = Number(chosen);
+        });
+        if (substitutesInput) substitutesInput.value = JSON.stringify(payload);
+
         submitButton.disabled = empty;
         submitButton.textContent = empty ? 'Pilih Menu Dulu' : `Kirim Pesanan (${itemCount})`;
     };
+
+    cartList.addEventListener('change', (event) => {
+        const select = event.target.closest('[data-substitute-for]');
+        if (!select) return;
+
+        if (select.value) {
+            substitutions.set(select.dataset.substituteFor, select.value);
+        } else {
+            substitutions.delete(select.dataset.substituteFor);
+        }
+
+        renderCart();
+    });
 
     document.querySelectorAll('[data-menu-item]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -104,6 +226,8 @@ document.addEventListener('DOMContentLoaded', () => {
             cart.set(id, {
                 name,
                 price,
+                stand: button.dataset.stand ?? '',
+                remaining: parseRemaining(button.dataset.remaining),
                 quantity: current ? current.quantity + 1 : 1,
             });
             renderCart();

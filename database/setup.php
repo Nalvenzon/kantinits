@@ -88,3 +88,30 @@ if ($generatedPassword !== null) {
 if (isset($summary)) {
     echo "Data demo: {$summary['stands']} stand baru, {$summary['items']} menu baru ditambahkan.\n";
 }
+
+$expectedColumns = [
+    ['bookings', 'visitor_type'],
+    ['bookings', 'activity_title'],
+    ['bookings', 'pic_phone'],
+    ['menu_items', 'stock'],
+    ['order_items', 'requested_quantity'],
+];
+
+$columnCheck = $pdo->prepare('
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
+');
+$missingColumns = [];
+
+foreach ($expectedColumns as [$table, $column]) {
+    $columnCheck->execute([$table, $column]);
+    if ((int) $columnCheck->fetchColumn() === 0) {
+        $missingColumns[] = "{$table}.{$column}";
+    }
+}
+
+if ($missingColumns !== []) {
+    echo "\nDatabase lama terdeteksi, kolom berikut belum ada: " . implode(', ', $missingColumns) . ".\n";
+    echo "Jalankan: php database/migrate-kantin-revisi.php\n";
+}

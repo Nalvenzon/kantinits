@@ -161,6 +161,11 @@ function format_date_id(string $date): string
         . $months[(int) $parsed->format('n') - 1] . ' ' . $parsed->format('Y');
 }
 
+function visitor_type_label(string $type): string
+{
+    return $type === 'external' ? 'Eksternal' : 'Internal';
+}
+
 function booking_status_label(string $status): string
 {
     return match ($status) {

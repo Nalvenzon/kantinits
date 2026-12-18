@@ -6,21 +6,65 @@ final class OrderException extends RuntimeException
 {
 }
 
-function menu_catalog(): array
+/**
+ * Porsi yang sudah dipesan pada satu tanggal booking (pesanan dibatalkan tidak dihitung).
+ * Dipakai untuk menghitung sisa stok supaya beberapa customer tidak memakai jatah yang sama.
+ */
+function order_reserved_map(PDO $pdo, string $date): array
 {
-    $stands = db()->query('
+    $statement = $pdo->prepare('
+        SELECT oi.menu_item_id, SUM(oi.quantity) AS reserved
+        FROM order_items oi
+        INNER JOIN orders o ON o.id = oi.order_id
+        INNER JOIN bookings b ON b.id = o.booking_id
+        WHERE b.booking_date = ? AND o.status <> \'cancelled\'
+        GROUP BY oi.menu_item_id
+    ');
+    $statement->execute([$date]);
+
+    $map = [];
+    foreach ($statement->fetchAll() as $row) {
+        $map[(int) $row['menu_item_id']] = (int) $row['reserved'];
+    }
+
+    return $map;
+}
+
+/**
+ * sisa = stok - pesanan yang sudah masuk pada tanggal tersebut.
+ * null berarti menu tidak dibatasi stok.
+ */
+function menu_remaining_quantity(?int $stock, int $reserved): ?int
+{
+    return $stock === null ? null : max(0, $stock - $reserved);
+}
+
+function menu_catalog(?string $date = null): array
+{
+    $pdo = db();
+    $stands = $pdo->query('
         SELECT id, name, category
         FROM stands
         WHERE active = 1
         ORDER BY name
     ')->fetchAll();
 
-    $items = db()->query('
-        SELECT id, stand_id, name, description, price, sold_out
+    $items = $pdo->query('
+        SELECT id, stand_id, name, description, price, sold_out, stock
         FROM menu_items
         WHERE active = 1
         ORDER BY name
     ')->fetchAll();
+
+    $reserved = $date !== null ? order_reserved_map($pdo, $date) : [];
+
+    foreach ($items as &$item) {
+        $stock = $item['stock'] === null ? null : (int) $item['stock'];
+        $item['remaining'] = menu_remaining_quantity($stock, $reserved[(int) $item['id']] ?? 0);
+        $item['is_orderable'] = (int) $item['sold_out'] !== 1
+            && ($item['remaining'] === null || $item['remaining'] > 0);
+    }
+    unset($item);
 
     foreach ($stands as &$stand) {
         $stand['items'] = array_values(array_filter(
@@ -36,8 +80,8 @@ function menu_catalog(): array
 function order_find_by_id(int $orderId): ?array
 {
     $statement = db()->prepare('
-        SELECT o.*, b.code AS booking_code, b.customer_name, b.department,
-               b.booking_date, r.name AS room_name, s.name AS session_name
+        SELECT o.*, b.code AS booking_code, b.status AS booking_status, b.customer_name, b.department,
+               b.activity_title, b.booking_date, r.name AS room_name, s.name AS session_name
         FROM orders o
         INNER JOIN bookings b ON b.id = o.booking_id
         INNER JOIN rooms r ON r.id = b.room_id
@@ -53,7 +97,7 @@ function order_find_by_id(int $orderId): ?array
     }
 
     $items = db()->prepare('
-        SELECT item_name, unit_price, quantity, subtotal
+        SELECT item_name, unit_price, quantity, requested_quantity, replaces_item, substitute_note, subtotal
         FROM order_items
         WHERE order_id = ?
         ORDER BY id
@@ -73,7 +117,22 @@ function order_find_by_code(string $code): ?array
     return $order ? order_find_by_id((int) $order['id']) : null;
 }
 
-function order_create(string $bookingCode, mixed $rawItems, string $notes = ''): array
+/**
+ * Pesanan menu boleh dibuat begitu booking diajukan (status pending), jadi customer
+ * langsung diarahkan ke stand setelah mengisi form. Dapur tetap menunggu booking disetujui.
+ */
+function order_open_for(array $booking): bool
+{
+    return in_array((string) $booking['status'], ['pending', 'approved'], true)
+        && (string) $booking['booking_date'] >= date('Y-m-d');
+}
+
+function order_clip(string $text, int $max = 255): string
+{
+    return mb_strlen($text) > $max ? rtrim(mb_substr($text, 0, $max - 3)) . '...' : $text;
+}
+
+function order_create(string $bookingCode, mixed $rawItems, string $notes = '', array $substitutes = []): array
 {
     if (!is_array($rawItems) || count($rawItems) > 50) {
         throw new OrderException('Keranjang pesanan tidak valid.');
@@ -107,6 +166,16 @@ function order_create(string $bookingCode, mixed $rawItems, string $notes = ''):
         throw new OrderException('Pilih minimal satu menu.');
     }
 
+    $substituteMap = [];
+    foreach ($substitutes as $itemId => $substituteId) {
+        $itemId = (int) $itemId;
+        $substituteId = (int) $substituteId;
+
+        if ($substituteId > 0 && $itemId !== $substituteId && isset($normalized[$itemId])) {
+            $substituteMap[$itemId] = $substituteId;
+        }
+    }
+
     $pdo = db();
     $pdo->beginTransaction();
 
@@ -123,41 +192,117 @@ function order_create(string $bookingCode, mixed $rawItems, string $notes = ''):
             throw new OrderException('Booking tidak ditemukan.');
         }
 
-        if ($booking['status'] !== 'approved') {
-            throw new OrderException('Pesanan menu hanya bisa dibuat setelah booking disetujui.');
+        if (!order_open_for($booking)) {
+            throw new OrderException('Pesanan menu tidak dapat dibuat untuk booking ini.');
         }
 
-        if ($booking['booking_date'] < date('Y-m-d')) {
-            throw new OrderException('Tanggal booking sudah lewat.');
-        }
+        $reserved = order_reserved_map($pdo, (string) $booking['booking_date']);
 
-        $items = [];
-        $total = 0;
-
-        foreach ($normalized as $itemId => $quantity) {
-            $itemStatement = $pdo->prepare('
-                SELECT mi.id, mi.name, mi.price, mi.sold_out, st.active AS stand_active
+        $loadItem = static function (int $itemId) use ($pdo): ?array {
+            $statement = $pdo->prepare('
+                SELECT mi.id, mi.name, mi.price, mi.sold_out, mi.stock, st.active AS stand_active
                 FROM menu_items mi
                 INNER JOIN stands st ON st.id = mi.stand_id
                 WHERE mi.id = ? AND mi.active = 1
                 FOR UPDATE
             ');
-            $itemStatement->execute([$itemId]);
-            $item = $itemStatement->fetch();
+            $statement->execute([$itemId]);
+            $item = $statement->fetch();
 
-            if (!$item || !$item['stand_active'] || $item['sold_out']) {
-                throw new OrderException('Salah satu menu sudah tidak tersedia. Perbarui keranjang kamu.');
-            }
+            return ($item && (int) $item['stand_active'] === 1) ? $item : null;
+        };
 
+        $remainingOf = static function (array $item) use (&$reserved): ?int {
+            return menu_remaining_quantity($item['stock'] === null ? null : (int) $item['stock'], $reserved[(int) $item['id']] ?? 0);
+        };
+
+        $lines = [];
+        $total = 0;
+
+        $push = static function (array $item, int $quantity, ?string $replaces, ?string $note) use (&$lines, &$total): void {
             $subtotal = (int) $item['price'] * $quantity;
             $total += $subtotal;
-            $items[] = [
+            $lines[] = [
                 'id' => (int) $item['id'],
                 'name' => $item['name'],
                 'price' => (int) $item['price'],
                 'quantity' => $quantity,
+                'requested_quantity' => null,
+                'replaces_item' => $replaces,
+                'note' => $note === null ? null : order_clip($note),
                 'subtotal' => $subtotal,
             ];
+        };
+
+        foreach ($normalized as $itemId => $requested) {
+            $item = $loadItem($itemId);
+
+            if (!$item) {
+                throw new OrderException('Salah satu menu sudah tidak tersedia. Perbarui keranjang kamu.');
+            }
+
+            if ((int) $item['sold_out'] === 1) {
+                throw new OrderException('Menu ' . $item['name'] . ' sedang terjual habis. Pilih menu lain ya.');
+            }
+
+            $remaining = $remainingOf($item);
+            $fulfilled = $remaining === null ? $requested : min($requested, $remaining);
+            $shortfall = $requested - $fulfilled;
+            $pending = $shortfall;
+            $originalIndex = null;
+
+            if ($fulfilled > 0) {
+                $originalIndex = count($lines);
+                $push($item, $fulfilled, null, null);
+            }
+
+            $replacementName = null;
+
+            if ($pending > 0 && isset($substituteMap[$itemId])) {
+                $substitute = $loadItem($substituteMap[$itemId]);
+
+                if ($substitute !== null && (int) $substitute['sold_out'] !== 1) {
+                    $subRemaining = $remainingOf($substitute);
+                    $subQuantity = min($pending, $subRemaining ?? $pending);
+
+                    if ($subQuantity > 0) {
+                        $push(
+                            $substitute,
+                            $subQuantity,
+                            $item['name'],
+                            $subQuantity < $pending
+                                ? "Pengganti {$item['name']}, baru tersedia {$subQuantity} dari {$pending} porsi"
+                                : "Pengganti {$item['name']} (sisa stok {$fulfilled})"
+                        );
+                        $reserved[(int) $substitute['id']] = ($reserved[(int) $substitute['id']] ?? 0) + $subQuantity;
+                        $pending -= $subQuantity;
+                        $replacementName = $substitute['name'];
+                    }
+                }
+            }
+
+            if ($fulfilled === 0 && $pending > 0) {
+                throw new OrderException(
+                    'Stok ' . $item['name'] . ' sedang habis untuk tanggal ini. Pilih menu pengganti dulu ya.'
+                );
+            }
+
+            if ($originalIndex !== null && $shortfall > 0) {
+                $lines[$originalIndex]['requested_quantity'] = $requested;
+                $note = "Pesan {$requested}, stok tersisa {$fulfilled}";
+
+                if ($pending === 0) {
+                    $note .= "; {$shortfall} porsi diganti {$replacementName}";
+                } elseif ($replacementName !== null) {
+                    $note .= '; ' . ($shortfall - $pending) . " porsi diganti {$replacementName}, {$pending} porsi menunggu dapur";
+                } else {
+                    $note .= "; {$shortfall} porsi menunggu pengganti dari dapur";
+                }
+
+                $lines[$originalIndex]['note'] = order_clip($note);
+            }
+
+            $reserved[$itemId] = ($reserved[$itemId] ?? 0) + $fulfilled;
         }
 
         $code = order_code();
@@ -175,17 +320,21 @@ function order_create(string $bookingCode, mixed $rawItems, string $notes = ''):
         $orderId = (int) $pdo->lastInsertId();
 
         $itemInsert = $pdo->prepare('
-            INSERT INTO order_items (order_id, menu_item_id, item_name, unit_price, quantity, subtotal)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO order_items
+                (order_id, menu_item_id, item_name, unit_price, quantity, requested_quantity, replaces_item, substitute_note, subtotal)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ');
-        foreach ($items as $item) {
+        foreach ($lines as $line) {
             $itemInsert->execute([
                 $orderId,
-                $item['id'],
-                $item['name'],
-                $item['price'],
-                $item['quantity'],
-                $item['subtotal'],
+                $line['id'],
+                $line['name'],
+                $line['price'],
+                $line['quantity'],
+                $line['requested_quantity'],
+                $line['replaces_item'],
+                $line['note'],
+                $line['subtotal'],
             ]);
         }
 
@@ -219,9 +368,13 @@ function order_list(array $filters = []): array
     }
 
     $sql = '
-        SELECT o.*, b.code AS booking_code, b.customer_name, b.department,
+        SELECT o.*, b.code AS booking_code, b.status AS booking_status, b.activity_title,
+               b.customer_name, b.department,
                b.booking_date, r.name AS room_name, s.name AS session_name,
-               (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
+               (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count,
+               (SELECT COUNT(*) FROM order_items oi
+                 WHERE oi.order_id = o.id AND oi.requested_quantity IS NOT NULL
+                   AND oi.requested_quantity > oi.quantity) AS shortage_count
         FROM orders o
         INNER JOIN bookings b ON b.id = o.booking_id
         INNER JOIN rooms r ON r.id = b.room_id
@@ -279,7 +432,11 @@ function order_update_status(int $orderId, string $newStatus): array
 function orders_for_booking(int $bookingId): array
 {
     $statement = db()->prepare('
-        SELECT o.*, (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count
+        SELECT o.*,
+               (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count,
+               (SELECT COUNT(*) FROM order_items oi
+                 WHERE oi.order_id = o.id AND oi.requested_quantity IS NOT NULL
+                   AND oi.requested_quantity > oi.quantity) AS shortage_count
         FROM orders o
         WHERE o.booking_id = ?
         ORDER BY o.created_at DESC

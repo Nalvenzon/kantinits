@@ -130,6 +130,7 @@ function admin_save_menu_item(
     string $name,
     string $description,
     int $price,
+    ?int $stock,
     bool $active,
     bool $soldOut
 ): void {
@@ -148,6 +149,10 @@ function admin_save_menu_item(
         throw new AdminDataException('Harga menu tidak valid.');
     }
 
+    if ($stock !== null && ($stock < 0 || $stock > 9999)) {
+        throw new AdminDataException('Stok menu harus antara 0 sampai 9999 porsi, atau dikosongkan.');
+    }
+
     $check = db()->prepare('SELECT id FROM stands WHERE id = ? LIMIT 1');
     $check->execute([$standId]);
     if (!$check->fetch()) {
@@ -157,7 +162,7 @@ function admin_save_menu_item(
     if ($itemId > 0) {
         $statement = db()->prepare('
             UPDATE menu_items
-            SET stand_id = ?, name = ?, description = ?, price = ?, active = ?, sold_out = ?
+            SET stand_id = ?, name = ?, description = ?, price = ?, stock = ?, active = ?, sold_out = ?
             WHERE id = ?
         ');
         $statement->execute([
@@ -165,6 +170,7 @@ function admin_save_menu_item(
             $name,
             $description !== '' ? $description : null,
             $price,
+            $stock,
             $active ? 1 : 0,
             $soldOut ? 1 : 0,
             $itemId,
@@ -172,15 +178,16 @@ function admin_save_menu_item(
         return;
     }
 
-    $statement = $pdo->prepare('
-        INSERT INTO menu_items (stand_id, name, description, price, active, sold_out)
-        VALUES (?, ?, ?, ?, ?, ?)
+    $statement = db()->prepare('
+        INSERT INTO menu_items (stand_id, name, description, price, stock, active, sold_out)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
     ');
     $statement->execute([
         $standId,
         $name,
         $description !== '' ? $description : null,
         $price,
+        $stock,
         $active ? 1 : 0,
         $soldOut ? 1 : 0,
     ]);

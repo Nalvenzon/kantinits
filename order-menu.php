@@ -15,8 +15,8 @@ if ($booking === null) {
     exit('Booking tidak ditemukan.');
 }
 
-$canOrder = $booking['status'] === 'approved' && $booking['booking_date'] >= date('Y-m-d');
-$catalog = $canOrder ? menu_catalog() : [];
+$canOrder = order_open_for($booking);
+$catalog = $canOrder ? menu_catalog((string) $booking['booking_date']) : [];
 
 require __DIR__ . '/app/views/public_header.php';
 ?>
@@ -24,8 +24,8 @@ require __DIR__ . '/app/views/public_header.php';
 <div class="page-heading">
     <div>
         <span class="eyebrow">Pemesanan Menu</span>
-        <h1>Pilih menu untuk VIP Room</h1>
-        <p>Pesan dari stand pilihan. Pesanan akan diteruskan ke monitor dapur dan kasir.</p>
+        <h1>Pilih stand dan menu untuk VIP Room</h1>
+        <p>Stand kantin yang tersedia untuk jadwal kamu. Pesanan diteruskan ke monitor dapur dan kasir.</p>
     </div>
     <span class="badge badge-<?= e(booking_status_class($booking['status'])) ?>"><?= e(booking_status_label($booking['status'])) ?></span>
 </div>
@@ -34,20 +34,15 @@ require __DIR__ . '/app/views/public_header.php';
     <div class="booking-summary" style="margin-bottom: 0">
         <div>
             <strong><?= e($booking['room_name']) ?> · <?= e($booking['session_name']) ?></strong>
-            <span><?= e(format_date_id($booking['booking_date'])) ?> · <?= e($booking['customer_name']) ?></span>
+            <span><?= e(format_date_id($booking['booking_date'])) ?> · <?= e($booking['customer_name']) ?> · Kode <?= e($booking['code']) ?></span>
         </div>
-        <span>Kode <?= e($booking['code']) ?></span>
+        <a class="button button-small button-secondary" href="<?= e(url('check-booking.php?code=' . urlencode($booking['code']))) ?>">Cek Status</a>
     </div>
 </section>
 
 <?php if (!$canOrder): ?>
     <section class="card card-pad section">
-        <?php if ($booking['status'] === 'pending'): ?>
-            <div class="empty-state">
-                <strong>Booking masih menunggu persetujuan</strong>
-                Menu akan terbuka setelah admin menyetujui booking VIP Room kamu.
-            </div>
-        <?php elseif ($booking['booking_date'] < date('Y-m-d')): ?>
+        <?php if ($booking['booking_date'] < date('Y-m-d')): ?>
             <div class="empty-state">
                 <strong>Tanggal booking sudah lewat</strong>
                 Pemesanan menu tidak dapat dibuka untuk booking pada tanggal sebelumnya.
@@ -67,6 +62,13 @@ require __DIR__ . '/app/views/public_header.php';
         <div class="empty-state"><strong>Menu belum tersedia</strong>Admin kantin belum menambahkan stand atau menu aktif.</div>
     </section>
 <?php else: ?>
+    <?php if ($booking['status'] === 'pending'): ?>
+        <div class="alert alert-info" role="status">
+            Booking <?= e($booking['code']) ?> masih menunggu persetujuan admin, tapi stand dan menu sudah bisa dipilih sekarang.
+            Pesanan otomatis masuk ke monitor dapur begitu booking disetujui.
+        </div>
+    <?php endif; ?>
+
     <div class="menu-layout section">
         <section class="menu-content">
             <div class="menu-toolbar card card-pad">
@@ -82,19 +84,28 @@ require __DIR__ . '/app/views/public_header.php';
                     </select>
                 </div>
                 <p id="stand-summary" class="menu-toolbar-note"></p>
+                <p class="menu-toolbar-note">Jumlah pesanan boleh melebihi sisa stok. Sisanya otomatis diganti menu lain atau kami carikan oleh dapur.</p>
             </div>
 
             <div class="menu-list">
                 <?php foreach ($catalog as $stand): ?>
                     <?php foreach ($stand['items'] as $item): ?>
+                        <?php $remaining = $item['remaining']; ?>
                         <article class="menu-card" data-item-stand="<?= (int) $stand['id'] ?>">
                             <small style="color: var(--orange-dark); font-weight: 800; margin-bottom: 5px"><?= e($stand['name']) ?></small>
                             <h3><?= e($item['name']) ?></h3>
                             <p><?= e($item['description'] ?: 'Menu pilihan kantin') ?></p>
+                            <?php if ((int) $item['sold_out'] !== 1 && $remaining !== null): ?>
+                                <small class="menu-stock <?= $remaining <= 5 ? 'is-low' : '' ?>">
+                                    <?= $remaining > 0 ? 'Sisa ' . (int) $remaining . ' porsi untuk tanggal ini' : 'Stok tanggal ini sudah habis' ?>
+                                </small>
+                            <?php endif; ?>
                             <div class="menu-card-footer">
                                 <span class="menu-price"><?= e(format_rupiah((int) $item['price'])) ?></span>
                                 <?php if ((int) $item['sold_out'] === 1): ?>
                                     <span class="badge badge-danger">Terjual Habis</span>
+                                <?php elseif (!$item['is_orderable']): ?>
+                                    <span class="badge badge-muted">Stok Habis</span>
                                 <?php else: ?>
                                     <button
                                         class="button button-small button-primary"
@@ -102,6 +113,8 @@ require __DIR__ . '/app/views/public_header.php';
                                         data-menu-item="<?= (int) $item['id'] ?>"
                                         data-name="<?= e($item['name']) ?>"
                                         data-price="<?= (int) $item['price'] ?>"
+                                        data-stand="<?= (int) $stand['id'] ?>"
+                                        data-remaining="<?= $remaining === null ? '' : (int) $remaining ?>"
                                     >+ Pesan</button>
                                 <?php endif; ?>
                             </div>
@@ -123,6 +136,7 @@ require __DIR__ . '/app/views/public_header.php';
                 <?= csrf_field() ?>
                 <input type="hidden" name="booking_code" value="<?= e($booking['code']) ?>">
                 <input type="hidden" name="items_json" id="items_json" value="[]">
+                <input type="hidden" name="substitutes_json" id="substitutes_json" value="{}">
                 <div class="field">
                     <label for="order_notes">Catatan Pesanan <span style="font-weight: 400; color: var(--muted)">(opsional)</span></label>
                     <textarea id="order_notes" name="notes" maxlength="500" placeholder="Contoh: tanpa sambal, level pedas"></textarea>

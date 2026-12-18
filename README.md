@@ -35,12 +35,16 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
    Keduanya sama-sama didukung: link, CSS, dan redirect otomatis menyesuaikan diri apakah app
    dijalankan dari subfolder atau dari document root.
 
-4. Kalau database-nya dibuat dari versi repo lama (misalnya kolom `nip`, `department`,
-   `email`, `purpose` belum ada), jalankan migrasi:
+4. Kalau database-nya dibuat dari versi repo lama, jalankan kedua migrasi ini (aman dijalankan ulang):
 
    ```bash
    php database/migrate-booking-biodata.php
+   php database/migrate-kantin-revisi.php
    ```
+
+   `migrate-kantin-revisi.php` menambahkan kolom `visitor_type`, `activity_title`, dan `pic_phone`
+   di tabel `bookings`, kolom `stock` di `menu_items`, serta kolom `requested_quantity`,
+   `replaces_item`, dan `substitute_note` di `order_items`.
 
    Seeder preset stand/menu (`database/seed-demo-stands.php`) masih ada tapi array
    `demo_stand_data()` sedang kosong. Kalau daftar stand dan menu sudah fix, isi array itu
@@ -53,6 +57,24 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
 5. Login admin di `http://localhost/kantinits/admin/login.php`
    (atau `http://kantinits.test/admin/login.php` kalau pakai vhost) memakai username dan
    password yang dicetak saat setup. Password tidak tersimpan di repo.
+
+## Alur Booking & Pemesanan
+
+1. **Form booking VIP Room.** Pemesan memilih **Jenis Pemesan**:
+   - **Internal** (warga ITS) — NIP wajib diisi.
+   - **Eksternal** (umum/instansi) — NIP tidak dipakai, field NIP otomatis disembunyikan.
+   Field lain: **Judul Kegiatan** (wajib), **No. PIC** (kalau dikosongkan otomatis sama dengan No. Telepon),
+   nama, unit/instansi, email, detail kegiatan (opsional), dan catatan.
+2. **Langsung diarahkan ke stand.** Setelah form dikirim, customer tidak lagi disuruh "cek booking" —
+   halaman nextnya adalah daftar stand + menu untuk jadwal tersebut (`order-menu.php?code=...`).
+   Pesanan yang dibuat saat booking masih `pending` tetap tersimpan dan baru diproses dapur
+   setelah admin menyetujui booking (monitor dapur menampilkan status booking tiap pesanan).
+3. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat panel admin (Menu > Edit > Stok).
+   Sisa stok dihitung per tanggal booking: `stok - porsi yang sudah dipesan pada tanggal itu`
+   (pesanan dibatalkan tidak dihitung). Kalau customer memesan 10 soto padahal sisa 5, pesanan tetap diproses:
+   5 porsi sesuai menu asal, 5 porsi diganti menu lain yang dipilih customer di keranjang.
+   Kalau customer tidak memilih pengganti, baris itu ditandai "menunggu pengganti dari dapur"
+   dan muncul sebagai badge **Stok Kurang** di monitor dapur serta di detail booking admin.
 
 ## Akun Admin
 
@@ -94,12 +116,15 @@ Environment variable yang sudah diset di sistem (misalnya lewat menu Laragon > E
 ## Struktur
 
 ```
-index.php            Halaman utama: cek ketersediaan + form booking
+index.php            Halaman utama: cek ketersediaan + form booking (internal/eksternal, judul kegiatan, No. PIC)
 check-booking.php    Cek status booking via kode
-order-menu.php       Pemesanan menu dengan dropdown stand (hanya untuk booking yang disetujui)
+success.php          Struk booking setelah form dikirim
+order-menu.php       Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang
+process-booking.php  Pengolah form booking, lalu redirect ke order-menu.php
+process-order.php    Pengolah keranjang pesanan (termasuk `substitutes_json`)
 admin/               Dashboard, bookings, rooms, sessions, menu, kitchen, accounts, export
 app/                 Bootstrap, config, env, helpers, auth, booking, order, admin
-database/            schema.sql, setup-full.sql, setup.php, migrate-booking-biodata.php, seed-demo-stands.php, admin-account.php
+database/            schema.sql, setup-full.sql, setup.php, migrate-booking-biodata.php, migrate-kantin-revisi.php, seed-demo-stands.php, admin-account.php
 assets/              CSS dan JS
 ```
 

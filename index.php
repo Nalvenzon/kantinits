@@ -39,14 +39,14 @@ require __DIR__ . '/app/views/public_header.php';
     <div>
         <span class="eyebrow">Reservasi Ruang VIP</span>
         <h1>Pilih sesi dan VIP Room kamu</h1>
-        <p>Cek ketersediaan terlebih dahulu. Setelah booking disetujui admin, kamu bisa memesan menu dari stand pilihan.</p>
+        <p>Cek ketersediaan, isi data pengaju, lalu langsung pilih stand dan menu untuk sesi kamu.</p>
     </div>
 </div>
 
 <div class="step-bar" aria-label="Tahapan pemesanan">
-    <div class="step active"><span class="step-number">1</span><span>Cek & Booking VIP Room</span></div>
-    <div class="step"><span class="step-number">2</span><span>Tunggu Persetujuan Admin</span></div>
-    <div class="step"><span class="step-number">3</span><span>Pesan Menu</span></div>
+    <div class="step active"><span class="step-number">1</span><span>Isi Form Booking VIP Room</span></div>
+    <div class="step"><span class="step-number">2</span><span>Pilih Stand &amp; Pesan Menu</span></div>
+    <div class="step"><span class="step-number">3</span><span>Persetujuan Admin &amp; Ambil Pesanan</span></div>
 </div>
 
 <section class="card card-pad section">
@@ -158,8 +158,22 @@ require __DIR__ . '/app/views/public_header.php';
                 </div>
 
                 <div class="field">
+                    <label for="visitor_type">Jenis Pemesan</label>
+                    <select id="visitor_type" name="visitor_type" required>
+                        <option value="internal" <?= old_input('visitor_type', 'internal') === 'external' ? '' : 'selected' ?>>Internal (Warga ITS) — pakai NIP</option>
+                        <option value="external" <?= old_input('visitor_type', 'internal') === 'external' ? 'selected' : '' ?>>Eksternal (Umum/Instansi) — tanpa NIP</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="activity_title">Judul Kegiatan</label>
+                    <input id="activity_title" name="activity_title" value="<?= old_input('activity_title') ?>" maxlength="150" placeholder="Contoh: Rapat Koordinasi Kurikulum 2026" required>
+                </div>
+
+                <div class="field" data-visitor-only="internal">
                     <label for="nip">NIP</label>
-                    <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP" autocomplete="off" required>
+                    <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP" autocomplete="off">
+                    <small class="field-hint">Hanya untuk pemesan internal ITS.</small>
                 </div>
 
                 <div class="field">
@@ -173,18 +187,24 @@ require __DIR__ . '/app/views/public_header.php';
                 </div>
 
                 <div class="field">
+                    <label for="pic_phone">No. PIC</label>
+                    <input id="pic_phone" name="pic_phone" type="tel" value="<?= old_input('pic_phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel">
+                    <small class="field-hint">Nomor penanggung jawab kegiatan. Kosongkan jika sama dengan No. Telepon di atas.</small>
+                </div>
+
+                <div class="field">
                     <label for="email">Email</label>
                     <input id="email" name="email" type="email" value="<?= old_input('email') ?>" maxlength="150" placeholder="nama@email.com" autocomplete="email" required>
                 </div>
 
                 <div class="field full">
-                    <label for="department">Dari Department</label>
+                    <label for="department" data-department-label>Dari Department</label>
                     <input id="department" name="department" value="<?= old_input('department') ?>" maxlength="150" placeholder="Contoh: Department Teknik Informasi" autocomplete="organization" required>
                 </div>
 
                 <div class="field full">
-                    <label for="purpose">Keperluan</label>
-                    <textarea id="purpose" name="purpose" maxlength="500" placeholder="Jelaskan keperluan penggunaan VIP Room" required><?= old_input('purpose') ?></textarea>
+                    <label for="purpose">Detail Kegiatan <span style="font-weight: 400; color: var(--muted)">(opsional)</span></label>
+                    <textarea id="purpose" name="purpose" maxlength="500" placeholder="Tambahan penjelasan mengenai kegiatan"><?= old_input('purpose') ?></textarea>
                 </div>
 
                 <div class="field full">
@@ -194,8 +214,8 @@ require __DIR__ . '/app/views/public_header.php';
             </div>
 
             <div class="form-actions">
-                <p>Booking baru bisa dipesan menu setelah disetujui admin.</p>
-                <button class="button button-primary" type="submit" <?= $availableRooms === [] ? 'disabled' : '' ?>>Ajukan Booking</button>
+                <p>Setelah form dikirim, kamu langsung diarahkan ke daftar stand untuk memesan menu.</p>
+                <button class="button button-primary" type="submit" <?= $availableRooms === [] ? 'disabled' : '' ?>>Ajukan Booking &amp; Pilih Menu</button>
             </div>
         </form>
     </section>
