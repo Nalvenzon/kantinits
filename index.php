@@ -38,8 +38,8 @@ require __DIR__ . '/app/views/public_header.php';
 <div class="page-heading">
     <div>
         <span class="eyebrow">Reservasi Ruang VIP</span>
-        <h1>Pilih sesi dan VIP Room kamu</h1>
-        <p>Cek ketersediaan, isi data pengaju, lalu langsung pilih stand dan menu untuk sesi kamu.</p>
+        <h1>Pilih sesi dan VIP Room Anda</h1>
+        <p>Cek ketersediaan, isi data pengaju, lalu langsung pilih stand dan menu untuk sesi Anda.</p>
     </div>
 </div>
 
