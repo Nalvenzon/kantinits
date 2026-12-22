@@ -71,7 +71,13 @@ function app_base_path(): string
 
 function asset(string $path): string
 {
-    return url('assets/' . ltrim($path, '/'));
+    $path = ltrim($path, '/');
+
+    if (str_starts_with($path, 'assets/')) {
+        return url($path);
+    }
+
+    return url('assets/' . $path);
 }
 
 function redirect(string $path): never

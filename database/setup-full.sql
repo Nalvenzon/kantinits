@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS rooms (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(50) NOT NULL UNIQUE,
     capacity SMALLINT UNSIGNED NULL,
+    image VARCHAR(255) NULL,
+    image_2 VARCHAR(255) NULL,
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
@@ -84,6 +86,17 @@ CREATE TABLE IF NOT EXISTS room_slots (
     CONSTRAINT fk_slots_booking FOREIGN KEY (booking_id) REFERENCES bookings (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS room_session_prices (
+    room_id INT UNSIGNED NOT NULL,
+    session_id INT UNSIGNED NOT NULL,
+    price BIGINT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (room_id, session_id),
+    CONSTRAINT fk_rsp_room FOREIGN KEY (room_id) REFERENCES rooms (id) ON DELETE CASCADE,
+    CONSTRAINT fk_rsp_session FOREIGN KEY (session_id) REFERENCES sessions (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS stands (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
@@ -139,16 +152,32 @@ CREATE TABLE IF NOT EXISTS order_items (
 -- ---------------------------------------------------------------------------
 -- Data awal: VIP Room dan sesi
 -- ---------------------------------------------------------------------------
-INSERT IGNORE INTO rooms (name, capacity) VALUES
-    ('VIP Room 1', NULL),
-    ('VIP Room 2', NULL),
-    ('VIP Room 3', NULL),
-    ('VIP Room 4', NULL);
+INSERT IGNORE INTO rooms (name, capacity, image, image_2, active) VALUES
+    ('VIP Room 1', NULL, 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
+    ('VIP Room 2', NULL, 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
+    ('VIP Room 3', NULL, 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
+    ('VIP Room 4', NULL, NULL, NULL, 0);
 
-INSERT IGNORE INTO sessions (name, sort_order) VALUES
-    ('Pagi', 1),
-    ('Siang', 2),
-    ('Sore', 3);
+INSERT IGNORE INTO sessions (name, start_time, end_time, sort_order) VALUES
+    ('Pagi', '08:00', '12:00', 1),
+    ('Siang', '12:00', '15:00', 2),
+    ('Sore', '15:00', '18:00', 3);
+
+-- Harga sewa per sesi (contoh) - ubah lewat admin > VIP Room
+INSERT IGNORE INTO room_session_prices (room_id, session_id, price)
+SELECT r.id, s.id, CASE s.sort_order WHEN 1 THEN 300000 WHEN 2 THEN 350000 ELSE 350000 END
+FROM rooms r JOIN sessions s
+WHERE r.name = 'VIP Room 1';
+
+INSERT IGNORE INTO room_session_prices (room_id, session_id, price)
+SELECT r.id, s.id, CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
+FROM rooms r JOIN sessions s
+WHERE r.name = 'VIP Room 2';
+
+INSERT IGNORE INTO room_session_prices (room_id, session_id, price)
+SELECT r.id, s.id, CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 200000 ELSE 200000 END
+FROM rooms r JOIN sessions s
+WHERE r.name = 'VIP Room 3';
 
 -- ---------------------------------------------------------------------------
 -- Akun admin default (password: kantinits123) - SEGERA GANTI LEWAT MENU AKUN ADMIN

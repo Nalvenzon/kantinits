@@ -128,7 +128,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                         <td><span class="badge badge-<?= (int) $stand['active'] === 1 ? 'success' : 'muted' ?>"><?= (int) $stand['active'] === 1 ? 'Aktif' : 'Nonaktif' ?></span></td>
                         <td>
                             <details>
-                                <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700">Edit</summary>
+                                <summary style="cursor: pointer; color: var(--primary-dark); font-weight: 700">Edit</summary>
                                 <form method="post" action="<?= e(url('admin/menu.php')) ?>" style="margin-top: 12px; min-width: 280px">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="type" value="stand">
@@ -166,7 +166,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                         </td>
                         <td>
                             <details>
-                                <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700">Edit</summary>
+                                <summary style="cursor: pointer; color: var(--primary-dark); font-weight: 700">Edit</summary>
                                 <form method="post" action="<?= e(url('admin/menu.php')) ?>" style="margin-top: 12px; min-width: 300px">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="type" value="item">

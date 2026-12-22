@@ -81,7 +81,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                             <td><?= e($order['customer_name']) ?><br><small style="color: var(--muted)"><?= e($order['department']) ?></small></td>
                             <td>
                                 <details>
-                                    <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700">
+                                    <summary style="cursor: pointer; color: var(--primary-dark); font-weight: 700">
                                         <?= (int) $order['item_count'] ?> item
                                         <?php if ((int) $order['shortage_count'] > 0): ?>
                                             <span class="badge badge-warning">Stok Kurang</span>
@@ -93,9 +93,9 @@ require __DIR__ . '/../app/views/admin_header.php';
                                             <li>
                                                 <?= e($item['item_name']) ?> × <?= (int) $item['quantity'] ?>
                                                 <?php if ($item['replaces_item'] !== null): ?>
-                                                    <br><small style="color: var(--orange-dark)">pengganti <?= e($item['replaces_item']) ?></small>
+                                                    <br><small style="color: var(--primary-dark)">pengganti <?= e($item['replaces_item']) ?></small>
                                                 <?php elseif ((int) $item['requested_quantity'] > (int) $item['quantity']): ?>
-                                                    <br><small style="color: var(--orange-dark)">dipesan <?= (int) $item['requested_quantity'] ?></small>
+                                                    <br><small style="color: var(--primary-dark)">dipesan <?= (int) $item['requested_quantity'] ?></small>
                                                 <?php endif; ?>
                                                 <?php if ($item['substitute_note'] !== null): ?>
                                                     <br><small style="color: var(--muted)"><?= e($item['substitute_note']) ?></small>

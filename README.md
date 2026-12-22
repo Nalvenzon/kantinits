@@ -35,16 +35,24 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
    Keduanya sama-sama didukung: link, CSS, dan redirect otomatis menyesuaikan diri apakah app
    dijalankan dari subfolder atau dari document root.
 
-4. Kalau database-nya dibuat dari versi repo lama, jalankan kedua migrasi ini (aman dijalankan ulang):
+4. Kalau database-nya dibuat dari versi repo lama, jalankan migrasi ini (aman dijalankan ulang):
 
    ```bash
    php database/migrate-booking-biodata.php
    php database/migrate-kantin-revisi.php
+   php database/migrate-rooms-gallery-price.php
    ```
 
    `migrate-kantin-revisi.php` menambahkan kolom `visitor_type`, `activity_title`, dan `pic_phone`
    di tabel `bookings`, kolom `stock` di `menu_items`, serta kolom `requested_quantity`,
    `replaces_item`, dan `substitute_note` di `order_items`.
+
+   `migrate-rooms-gallery-price.php` menambahkan kolom `image`/`image_2` di tabel `rooms`,
+   membuat tabel `room_session_prices` (harga sewa room per sesi, bisa beda tiap sesi),
+   melengkapi jam sesi (Pagi 08–12, Siang 12–15, Sore 15–18), mengaktifkan VIP Room 1–3
+   beserta foto dan harga sewa contoh, dan menonaktifkan VIP Room 4/5. Foto room tersimpan
+   di `assets/images/rooms/`; path foto dan harga bisa diubah lewat panel admin
+   (VIP Room > Edit).
 
    Seeder preset stand/menu (`database/seed-demo-stands.php`) masih ada tapi array
    `demo_stand_data()` sedang kosong. Kalau daftar stand dan menu sudah fix, isi array itu
@@ -60,16 +68,23 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
 
 ## Alur Booking & Pemesanan
 
-1. **Form booking VIP Room.** Pemesan memilih **Jenis Pemesan**:
-   - **Internal** (warga ITS) — NIP wajib diisi.
+1. **Pilih tanggal & sesi.** Halaman utama menampilkan strip tanggal 7 hari (navigasi minggu
+   sebelumnya/berikutnya + date picker), pilihan sesi Pagi/Siang/Sore lengkap dengan jamnya,
+   preview foto tiap VIP Room, harga sewa per sesi, serta tombol **Lihat Jadwal** dan
+   **Pilih Room**. Tabel **Jadwal & Harga Sewa** menampilkan grid sesi × room beserta status
+   (Kosong / Menunggu Konfirmasi / Sudah Dibooking) dan harga; klik **Pilih** pada slot
+   langsung mengisi form booking.
+2. **Form booking VIP Room.** Pemesan memilih **Jenis Pemesan** (card besar di bagian atas form):
+   - **Internal ITS** (warga ITS) — NIP wajib diisi.
    - **Eksternal** (umum/instansi) — NIP tidak dipakai, field NIP otomatis disembunyikan.
    Field lain: **Judul Kegiatan** (wajib), **No. PIC** (kalau dikosongkan otomatis sama dengan No. Telepon),
-   nama, unit/instansi, email, detail kegiatan (opsional), dan catatan.
-2. **Langsung diarahkan ke stand.** Setelah form dikirim, customer tidak lagi disuruh "cek booking" —
+   nama, unit/instansi, email, detail kegiatan (opsional), dan catatan. Ringkasan di samping
+   form menampilkan sesi, room, harga sewa, dan jenis pemesan secara langsung.
+3. **Langsung diarahkan ke stand.** Setelah form dikirim, customer tidak lagi disuruh "cek booking" —
    halaman nextnya adalah daftar stand + menu untuk jadwal tersebut (`order-menu.php?code=...`).
    Pesanan yang dibuat saat booking masih `pending` tetap tersimpan dan baru diproses dapur
    setelah admin menyetujui booking (monitor dapur menampilkan status booking tiap pesanan).
-3. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat panel admin (Menu > Edit > Stok).
+4. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat panel admin (Menu > Edit > Stok).
    Sisa stok dihitung per tanggal booking: `stok - porsi yang sudah dipesan pada tanggal itu`
    (pesanan dibatalkan tidak dihitung). Kalau customer memesan 10 soto padahal sisa 5, pesanan tetap diproses:
    5 porsi sesuai menu asal, 5 porsi diganti menu lain yang dipilih customer di keranjang.
@@ -116,16 +131,16 @@ Environment variable yang sudah diset di sistem (misalnya lewat menu Laragon > E
 ## Struktur
 
 ```
-index.php            Halaman utama: cek ketersediaan + form booking (internal/eksternal, judul kegiatan, No. PIC)
+index.php            Halaman utama: tanggal & sesi, preview foto room, jadwal + harga sewa, form booking (internal/eksternal, judul kegiatan, No. PIC)
 check-booking.php    Cek status booking via kode
 success.php          Struk booking setelah form dikirim
 order-menu.php       Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang
 process-booking.php  Pengolah form booking, lalu redirect ke order-menu.php
 process-order.php    Pengolah keranjang pesanan (termasuk `substitutes_json`)
-admin/               Dashboard, bookings, rooms, sessions, menu, kitchen, accounts, export
+admin/               Dashboard, bookings, rooms (foto + harga per sesi), sessions, menu, kitchen, accounts, export
 app/                 Bootstrap, config, env, helpers, auth, booking, order, admin
-database/            schema.sql, setup-full.sql, setup.php, migrate-booking-biodata.php, migrate-kantin-revisi.php, seed-demo-stands.php, admin-account.php
-assets/              CSS dan JS
+database/            schema.sql, setup-full.sql, setup.php, migrate-booking-biodata.php, migrate-kantin-revisi.php, migrate-rooms-gallery-price.php, seed-demo-stands.php, admin-account.php
+assets/              CSS, JS, dan foto room (assets/images/rooms/)
 ```
 
 ## Catatan

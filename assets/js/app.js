@@ -4,26 +4,70 @@ document.addEventListener('DOMContentLoaded', () => {
     const roomButtons = document.querySelectorAll('[data-room-id]');
     const recapRoom = document.querySelector('#recap-room');
     const recapVisitor = document.querySelector('#recap-visitor');
+    const recapSession = document.querySelector('#recap-session');
+    const recapPrice = document.querySelector('#recap-price');
+    const sessionInput = document.querySelector('#session_id');
+    const prices = window.KANTIN_PRICES || {};
+    const sessions = window.KANTIN_SESSIONS || [];
+
+    const sessionLabel = (sessionId) => {
+        const match = sessions.find((item) => Number(item.id) === Number(sessionId));
+        return match ? match.label : '';
+    };
+
+    const syncRecapPrice = () => {
+        if (!recapPrice || !roomSelect || !sessionInput) return;
+        const price = prices[roomSelect.value]?.[sessionInput.value];
+        recapPrice.textContent = price === undefined || price === null
+            ? '-'
+            : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
+    };
 
     const syncRoomRecap = () => {
         if (!recapRoom || !roomSelect) return;
         const option = roomSelect.selectedOptions[0];
         recapRoom.textContent = roomSelect.value && option ? option.textContent.trim() : 'Belum dipilih';
+        syncRecapPrice();
     };
 
     const markSelectedCard = () => {
         roomButtons.forEach((button) => {
-            const card = button.closest('.room-card');
+            const card = button.closest('.room-preview') || button.closest('.room-card');
             if (card) card.classList.toggle('is-selected', button.dataset.roomId === roomSelect?.value);
         });
     };
 
-    roomSelect?.addEventListener('change', () => {
+    const markChosenSlot = () => {
+        document.querySelectorAll('[data-slot-room]').forEach((cell) => {
+            const chosen = roomSelect
+                && cell.dataset.slotRoom === roomSelect.value
+                && cell.dataset.slotSession === sessionInput?.value;
+            cell.classList.toggle('is-chosen', Boolean(chosen));
+            cell.querySelector('.slot')?.classList.toggle('chosen', Boolean(chosen));
+            if (chosen) {
+                const status = cell.querySelector('.slot-status');
+                if (status && !status.dataset.original) {
+                    status.dataset.original = status.textContent;
+                    status.textContent = 'Pilihan Anda';
+                }
+            } else {
+                const status = cell.querySelector('.slot-status');
+                if (status?.dataset.original) {
+                    status.textContent = status.dataset.original;
+                    delete status.dataset.original;
+                }
+            }
+        });
+    };
+
+    const applySelection = () => {
         syncRoomRecap();
         markSelectedCard();
-    });
-    syncRoomRecap();
-    markSelectedCard();
+        markChosenSlot();
+    };
+
+    roomSelect?.addEventListener('change', applySelection);
+    applySelection();
 
     roomButtons.forEach((button) => {
         button.addEventListener('click', () => {
@@ -36,6 +80,41 @@ document.addEventListener('DOMContentLoaded', () => {
                 bookingForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 roomSelect.focus({ preventScroll: true });
             }
+        });
+    });
+
+    document.querySelectorAll('[data-pick-room]').forEach((button) => {
+        button.addEventListener('click', () => {
+            if (!roomSelect || !sessionInput) return;
+
+            roomSelect.value = button.dataset.pickRoom;
+            sessionInput.value = button.dataset.pickSession;
+            if (recapSession) recapSession.textContent = sessionLabel(button.dataset.pickSession);
+            applySelection();
+
+            if (bookingForm) {
+                bookingForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                roomSelect.focus({ preventScroll: true });
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-schedule-room]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const target = document.querySelector('#jadwal');
+            if (!target) return;
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            target.querySelectorAll('td[data-slot-room]').forEach((cell) => {
+                cell.classList.toggle('is-highlight', cell.dataset.slotRoom === button.dataset.scheduleRoom);
+            });
+        });
+    });
+
+    document.querySelectorAll('[data-session-pick]').forEach((input) => {
+        input.addEventListener('change', () => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('session_id', input.value);
+            window.location.assign(url.toString());
         });
     });
 

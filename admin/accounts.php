@@ -107,7 +107,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                         <td><?= e(date('d/m/Y H:i', strtotime((string) $account['created_at']))) ?></td>
                         <td>
                             <details>
-                                <summary style="cursor: pointer; color: var(--orange-dark); font-weight: 700">Edit</summary>
+                                <summary style="cursor: pointer; color: var(--primary-dark); font-weight: 700">Edit</summary>
                                 <form method="post" action="<?= e(url('admin/accounts.php')) ?>" style="margin-top: 12px; min-width: 300px">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="action" value="update">

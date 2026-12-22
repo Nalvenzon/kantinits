@@ -92,7 +92,7 @@ require __DIR__ . '/app/views/public_header.php';
                     <?php foreach ($stand['items'] as $item): ?>
                         <?php $remaining = $item['remaining']; ?>
                         <article class="menu-card" data-item-stand="<?= (int) $stand['id'] ?>">
-                            <small style="color: var(--orange-dark); font-weight: 800; margin-bottom: 5px"><?= e($stand['name']) ?></small>
+                            <small style="color: var(--primary-dark); font-weight: 800; margin-bottom: 5px"><?= e($stand['name']) ?></small>
                             <h3><?= e($item['name']) ?></h3>
                             <p><?= e($item['description'] ?: 'Menu pilihan kantin') ?></p>
                             <?php if ((int) $item['sold_out'] !== 1 && $remaining !== null): ?>

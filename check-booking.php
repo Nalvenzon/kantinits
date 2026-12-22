@@ -42,7 +42,12 @@ require __DIR__ . '/app/views/public_header.php';
             <div>
                 <span class="eyebrow"><?= e($booking['code']) ?></span>
                 <h2><?= e($booking['room_name']) ?></h2>
-                <p><?= e(format_date_id($booking['booking_date'])) ?> · Sesi <?= e($booking['session_name']) ?></p>
+                <p>
+                    <?= e(format_date_id($booking['booking_date'])) ?> · Sesi <?= e($booking['session_name']) ?>
+                    <?php if (!empty($booking['start_time']) && !empty($booking['end_time'])): ?>
+                        (<?= e(substr((string) $booking['start_time'], 0, 5)) ?>–<?= e(substr((string) $booking['end_time'], 0, 5)) ?>)
+                    <?php endif; ?>
+                </p>
             </div>
             <span class="badge badge-<?= e(booking_status_class($booking['status'])) ?>">
                 <?= e(booking_status_label($booking['status'])) ?>

@@ -41,7 +41,7 @@ require __DIR__ . '/app/views/public_header.php';
                             <td>
                                 <?= e($item['item_name']) ?>
                                 <?php if ($item['replaces_item'] !== null): ?>
-                                    <br><small style="color: var(--orange-dark)">Menu pengganti <?= e($item['replaces_item']) ?></small>
+                                    <br><small style="color: var(--primary-dark)">Menu pengganti <?= e($item['replaces_item']) ?></small>
                                 <?php endif; ?>
                                 <?php if ($item['substitute_note'] !== null): ?>
                                     <br><small style="color: var(--muted)"><?= e($item['substitute_note']) ?></small>
@@ -54,7 +54,7 @@ require __DIR__ . '/app/views/public_header.php';
                     <?php endforeach; ?>
                     <tr>
                         <td colspan="3" style="text-align: right"><strong>Total</strong></td>
-                        <td><strong style="color: var(--orange-dark)"><?= e(format_rupiah((int) $order['total'])) ?></strong></td>
+                        <td><strong style="color: var(--primary-dark)"><?= e(format_rupiah((int) $order['total'])) ?></strong></td>
                     </tr>
                 </tbody>
             </table>

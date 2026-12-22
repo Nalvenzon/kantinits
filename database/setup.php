@@ -52,9 +52,13 @@ foreach (['VIP Room 1', 'VIP Room 2', 'VIP Room 3', 'VIP Room 4'] as $room) {
     $seedRooms->execute([$room]);
 }
 
-$seedSessions = $pdo->prepare('INSERT IGNORE INTO sessions (name, sort_order) VALUES (?, ?)');
-foreach (['Pagi' => 1, 'Siang' => 2, 'Sore' => 3] as $name => $sortOrder) {
-    $seedSessions->execute([$name, $sortOrder]);
+$seedSessions = $pdo->prepare('INSERT IGNORE INTO sessions (name, start_time, end_time, sort_order) VALUES (?, ?, ?, ?)');
+foreach ([
+    'Pagi' => ['08:00', '12:00', 1],
+    'Siang' => ['12:00', '15:00', 2],
+    'Sore' => ['15:00', '18:00', 3],
+] as $name => [$start, $end, $sortOrder]) {
+    $seedSessions->execute([$name, $start, $end, $sortOrder]);
 }
 
 $generatedPassword = null;

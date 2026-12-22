@@ -19,7 +19,7 @@ function booking_active_sessions(): array
 function booking_active_rooms(): array
 {
     return db()->query('
-        SELECT id, name, capacity
+        SELECT id, name, capacity, image, image_2
         FROM rooms
         WHERE active = 1
         ORDER BY name
@@ -43,21 +43,24 @@ function booking_availability(string $date, int $sessionId): array
     $pdo->commit();
 
     $statement = $pdo->prepare('
-        SELECT r.id, r.name, r.capacity, b.id AS booking_id, b.status
+        SELECT r.id, r.name, r.capacity, r.image, r.image_2, p.price,
+               b.id AS booking_id, b.status
         FROM rooms r
+        LEFT JOIN room_session_prices p ON p.room_id = r.id AND p.session_id = ?
         LEFT JOIN room_slots s
             ON s.room_id = r.id AND s.session_id = ? AND s.slot_date = ?
         LEFT JOIN bookings b ON b.id = s.booking_id
         WHERE r.active = 1
         ORDER BY r.name
     ');
-    $statement->execute([$sessionId, $date]);
+    $statement->execute([$sessionId, $sessionId, $date]);
 
     return array_map(static function (array $room): array {
         $room['is_available'] = $room['booking_id'] === null;
         $room['availability_label'] = $room['is_available']
             ? 'Tersedia'
             : ($room['status'] === 'pending' ? 'Menunggu Konfirmasi' : 'Sudah Dibooking');
+        $room['price'] = $room['price'] !== null ? (int) $room['price'] : null;
 
         return $room;
     }, $statement->fetchAll());
@@ -346,6 +349,62 @@ function booking_list(array $filters = []): array
     return $statement->fetchAll();
 }
 
+function booking_room_schedule(string $date): array
+{
+    $pdo = db();
+    $pdo->beginTransaction();
+    foreach (booking_active_sessions() as $session) {
+        booking_ensure_slots($pdo, $date, (int) $session['id']);
+    }
+    $pdo->commit();
+
+    $statement = $pdo->prepare('
+        SELECT r.id AS room_id, r.name AS room_name, r.capacity, r.image, r.image_2,
+               s.id AS session_id, s.name AS session_name, s.start_time, s.end_time,
+               p.price,
+               b.id AS booking_id, b.status
+        FROM rooms r
+        CROSS JOIN sessions s
+        LEFT JOIN room_session_prices p ON p.room_id = r.id AND p.session_id = s.id
+        LEFT JOIN room_slots slots
+            ON slots.room_id = r.id AND slots.session_id = s.id AND slots.slot_date = ?
+        LEFT JOIN bookings b ON b.id = slots.booking_id
+        WHERE r.active = 1 AND s.active = 1
+        ORDER BY r.name, s.sort_order
+    ');
+    $statement->execute([$date]);
+
+    $rooms = [];
+    foreach ($statement->fetchAll() as $row) {
+        $roomId = (int) $row['room_id'];
+        if (!isset($rooms[$roomId])) {
+            $rooms[$roomId] = [
+                'room_id' => $roomId,
+                'room_name' => $row['room_name'],
+                'capacity' => $row['capacity'] !== null ? (int) $row['capacity'] : null,
+                'image' => $row['image'],
+                'image_2' => $row['image_2'],
+                'slots' => [],
+            ];
+        }
+
+        $isAvailable = $row['booking_id'] === null;
+        $rooms[$roomId]['slots'][] = [
+            'session_id' => (int) $row['session_id'],
+            'session_name' => $row['session_name'],
+            'start_time' => $row['start_time'],
+            'end_time' => $row['end_time'],
+            'price' => $row['price'] !== null ? (int) $row['price'] : null,
+            'is_available' => $isAvailable,
+            'status_label' => $isAvailable
+                ? 'Kosong'
+                : ($row['status'] === 'pending' ? 'Menunggu Konfirmasi' : 'Sudah Dibooking'),
+        ];
+    }
+
+    return array_values($rooms);
+}
+
 function booking_schedule(string $date): array
 {
     $pdo = db();
@@ -358,9 +417,11 @@ function booking_schedule(string $date): array
     $statement = $pdo->prepare('
         SELECT r.id AS room_id, r.name AS room_name, r.capacity,
                s.id AS session_id, s.name AS session_name, s.start_time, s.end_time,
+               p.price,
                b.id AS booking_id, b.code, b.customer_name, b.department, b.status
         FROM rooms r
         CROSS JOIN sessions s
+        LEFT JOIN room_session_prices p ON p.room_id = r.id AND p.session_id = s.id
         LEFT JOIN room_slots slots
             ON slots.room_id = r.id AND slots.session_id = s.id AND slots.slot_date = ?
         LEFT JOIN bookings b ON b.id = slots.booking_id

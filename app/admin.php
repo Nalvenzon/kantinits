@@ -11,9 +11,18 @@ function admin_rooms(): array
     return db()->query('SELECT * FROM rooms ORDER BY name')->fetchAll();
 }
 
-function admin_save_room(int $roomId, string $name, ?int $capacity, bool $active): void
-{
+function admin_save_room(
+    int $roomId,
+    string $name,
+    ?int $capacity,
+    string $image,
+    string $image2,
+    array $sessionPrices,
+    bool $active
+): void {
     $name = trim($name);
+    $image = trim($image);
+    $image2 = trim($image2);
 
     if ($name === '' || mb_strlen($name) > 50) {
         throw new AdminDataException('Nama room harus diisi, maksimal 50 karakter.');
@@ -23,14 +32,72 @@ function admin_save_room(int $roomId, string $name, ?int $capacity, bool $active
         throw new AdminDataException('Kapasitas room harus antara 1 sampai 500 orang.');
     }
 
-    if ($roomId > 0) {
-        $statement = db()->prepare('UPDATE rooms SET name = ?, capacity = ?, active = ? WHERE id = ?');
-        $statement->execute([$name, $capacity, $active ? 1 : 0, $roomId]);
-        return;
+    foreach ([$image, $image2] as $path) {
+        if ($path !== '' && (mb_strlen($path) > 255 || preg_match('/[\r\n"\'<>]/', $path))) {
+            throw new AdminDataException('Path gambar tidak valid.');
+        }
     }
 
-    $statement = db()->prepare('INSERT INTO rooms (name, capacity, active) VALUES (?, ?, ?)');
-    $statement->execute([$name, $capacity, $active ? 1 : 0]);
+    foreach ($sessionPrices as $sessionId => $price) {
+        if ($price === null) {
+            continue;
+        }
+        if ($price < 0 || $price > 100000000) {
+            throw new AdminDataException('Harga sewa harus antara 0 sampai 100.000.000.');
+        }
+    }
+
+    $pdo = db();
+
+    if ($roomId > 0) {
+        $statement = $pdo->prepare('UPDATE rooms SET name = ?, capacity = ?, image = ?, image_2 = ?, active = ? WHERE id = ?');
+        $statement->execute([
+            $name,
+            $capacity,
+            $image !== '' ? $image : null,
+            $image2 !== '' ? $image2 : null,
+            $active ? 1 : 0,
+            $roomId,
+        ]);
+    } else {
+        $statement = $pdo->prepare('INSERT INTO rooms (name, capacity, image, image_2, active) VALUES (?, ?, ?, ?, ?)');
+        $statement->execute([
+            $name,
+            $capacity,
+            $image !== '' ? $image : null,
+            $image2 !== '' ? $image2 : null,
+            $active ? 1 : 0,
+        ]);
+        $roomId = (int) $pdo->lastInsertId();
+    }
+
+    $upsert = $pdo->prepare('
+        INSERT INTO room_session_prices (room_id, session_id, price)
+        VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE price = VALUES(price)
+    ');
+    $remove = $pdo->prepare('DELETE FROM room_session_prices WHERE room_id = ? AND session_id = ?');
+
+    foreach ($sessionPrices as $sessionId => $price) {
+        if ($price === null) {
+            $remove->execute([$roomId, $sessionId]);
+            continue;
+        }
+        $upsert->execute([$roomId, $sessionId, $price]);
+    }
+}
+
+function admin_room_prices(int $roomId): array
+{
+    $statement = db()->prepare('SELECT session_id, price FROM room_session_prices WHERE room_id = ?');
+    $statement->execute([$roomId]);
+
+    $prices = [];
+    foreach ($statement->fetchAll() as $row) {
+        $prices[(int) $row['session_id']] = (int) $row['price'];
+    }
+
+    return $prices;
 }
 
 function admin_sessions(): array

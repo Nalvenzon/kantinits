@@ -86,7 +86,7 @@ require __DIR__ . '/../app/views/admin_header.php';
                             <div style="margin-top: 8px">
                                 <span class="badge badge-<?= e(booking_status_class($slot['status'])) ?>"><?= e(booking_status_label($slot['status'])) ?></span>
                             </div>
-                            <a href="<?= e(url('admin/booking-detail.php?id=' . (int) $slot['booking_id'])) ?>" style="display: inline-block; margin-top: 8px; color: var(--orange-dark); font-weight: 700">Detail</a>
+                            <a href="<?= e(url('admin/booking-detail.php?id=' . (int) $slot['booking_id'])) ?>" style="display: inline-block; margin-top: 8px; color: var(--primary-dark); font-weight: 700">Detail</a>
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
