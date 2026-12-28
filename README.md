@@ -76,9 +76,13 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    Field lain: **Judul Kegiatan** (wajib), **No. PIC** (kalau dikosongkan otomatis sama dengan
    No. Telepon), nama, unit/instansi, email, detail kegiatan (opsional), dan catatan.
    Ringkasan di samping form menampilkan tanggal, sesi, unit VIP, harga sewa, dan jenis pemesan.
-2. **Tanggal & sesi tidak menghapus isian.** Saat pindah tanggal atau ganti sesi, isian form
-   disimpan di `sessionStorage` browser lalu dipulihkan lagi setelah halaman muat, jadi user
-   tidak perlu mengetik ulang.
+2. **Tanggal & sesi tidak membuat halaman melompat.** Perpindah tanggal/sesi/unit diambil lewat
+   `index.php?partial=schedule` (HTTP fetch) lalu hanya blok **Tanggal & Sesi**, **Pilih Unit VIP**, dan
+   tabel jadwal yang diganti, jadi posisi scroll tetap dan isian form di atas tidak hilang. Kalau fetch
+   gagal atau JS mati, halaman fallback ke reload biasa dan isian tetap disimpan di `sessionStorage`
+   (termasuk posisi scroll). Panah `‹ ›` hanya menggeser minggu yang tampil tanpa mengubah tanggal terpilih,
+   tombol **Hari Ini** muncul saat tanggal terpilih bukan hari ini, dan input tanggal otomatis menggeser
+   strip supaya tanggal itu ikut terlihat.
 3. **Unit VIP berdiri bebas.** Tiap VIP punya 3 unit yang bisa dipesan terpisah:
 
    | Unit | Fasilitas | Kapasitas |
@@ -94,6 +98,11 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    Setiap grup VIP menampilkan 2 foto room (`rooms.image` + `rooms.image_2`) dan harga internal
    & eksternal. Harga yang tampil ikut jenis pemesanan yang dipilih; angka aktualnya tetap bisa
    diubah lewat tabel `room_session_prices`.
+   Unit terpilih ditandai jelas: badge **Pilihan Anda** pada baris unit, sel tabel jadwal
+   berbingkai biru dengan status "Pilihan Anda", kolom unit di header tabel ikut menandai,
+   dan ringkasan di samping form langsung menampilkan unit + harganya. Di tabel jadwal, sel yang
+   kosong seluruhnya bisa diklik (bukan cuma tombol kecil), dan sesi aktif ditandai "Sesi aktif"
+   lengkap dengan jumlah unit kosong per sesi pada tombol sesi.
 4. **Booking langsung disetujui.** Tidak ada lagi tahap persetujuan, jadi status booking langsung
    `approved` begitu form dikirim dan customer diteruskan ke `order-menu.php?code=...` untuk
    memilih stand dan menu.
@@ -147,7 +156,8 @@ Environment variable yang sudah diset di sistem (misalnya lewat menu Laragon > E
 ## Struktur
 
 ```
-index.php               Form booking (jenis pemesan, data pemesan, kegiatan) + tanggal/sesi/unit VIP + jadwal & harga
+index.php               Form booking (jenis pemesan, data pemesan, kegiatan) + tanggal/sesi/unit VIP + jadwal & harga.
+                        ?partial=schedule mengembalikan blok pemilih & jadwal saja untuk update tanpa reload.
 check-booking.php       Cek status booking via kode + kontak admin hari-H
 success.php             Struk booking setelah form dikirim + tombol WA hari-H
 order-menu.php          Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang
@@ -155,7 +165,8 @@ order-success.php       Struk pesanan
 process-booking.php     Pengolah form booking (status langsung approved), redirect ke order-menu.php
 process-order.php       Pengolah keranjang pesanan (termasuk `substitutes_json`)
 app/                    Bootstrap, config, env, helpers, database, booking, order
-app/views/              Header/footer publik, flash, dan blok kontak WA admin
+app/views/              Header/footer publik, flash, blok pemilih jadwal/unit (booking-picker.php),
+                        tabel jadwal (booking-jadwal.php), dan blok kontak WA admin
 database/               schema.sql, setup-full.sql, setup.php, vip-units.php,
                         migrate-booking-biodata.php, migrate-kantin-revisi.php,
                         migrate-rooms-gallery-price.php, migrate-vip-units-pricing.php, seed-demo-stands.php

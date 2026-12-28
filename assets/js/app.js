@@ -1,19 +1,23 @@
 document.addEventListener('DOMContentLoaded', () => {
     const bookingForm = document.querySelector('#booking-form-el');
-    const bookingSection = document.querySelector('#booking-form');
     const sessionInput = document.querySelector('#session_id');
+    const dateInput = bookingForm ? bookingForm.querySelector('input[name="booking_date"]') : null;
     const recapRoom = document.querySelector('#recap-room');
     const recapVisitor = document.querySelector('#recap-visitor');
     const recapSession = document.querySelector('#recap-session');
     const recapPrice = document.querySelector('#recap-price');
-    const sessions = window.KANTIN_SESSIONS || [];
+    const recapDate = document.querySelector('#recap-date');
 
     if (bookingForm && sessionInput) {
         const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
         const DRAFT_KEY = 'kantin-booking-draft';
+        const SCROLL_KEY = 'kantin-booking-scroll';
         const skipFields = new Set(['csrf_token', 'booking_date', 'session_id']);
-        const roomInputs = Array.from(bookingForm.querySelectorAll('input[name="room_id"]'));
-        const visitorInputs = Array.from(bookingForm.querySelectorAll('input[name="visitor_type"]'));
+        const motion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+        // Isi #picker-block dibongkar-pasang lewat fetch, jadi elemen selalu dibaca ulang dari DOM.
+        const roomInputs = () => Array.from(bookingForm.querySelectorAll('input[name="room_id"]'));
+        const visitorInputs = () => Array.from(bookingForm.querySelectorAll('input[name="visitor_type"]'));
         const nipField = bookingForm.querySelector('[data-visitor-only="internal"]');
         const nipInput = bookingForm.querySelector('#nip');
         const departmentInput = bookingForm.querySelector('#department');
@@ -58,21 +62,59 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         };
 
-        const clearDraft = () => {
+        const saveScroll = () => {
             try {
-                sessionStorage.removeItem(DRAFT_KEY);
+                sessionStorage.setItem(SCROLL_KEY, String(Math.round(window.scrollY || 0)));
             } catch (error) {
-                // Abaikan, draft hanya bantu di browser.
+                // Abaikan, cuma dipakai untuk pemulihan posisi kalau halaman sampai reload.
             }
         };
 
-        const checkedRoom = () => roomInputs.find((input) => input.checked) || null;
-        const visitorType = () => (visitorInputs.some((input) => input.checked && input.value === 'external') ? 'external' : 'internal');
-        const sessionLabel = (sessionId) => (sessions.find((item) => Number(item.id) === Number(sessionId)) || {}).label || '';
+        const restoreScroll = () => {
+            let top = 0;
+            try {
+                top = Number(sessionStorage.getItem(SCROLL_KEY) || '0');
+                sessionStorage.removeItem(SCROLL_KEY);
+            } catch (error) {
+                return;
+            }
+            if (top > 4) window.scrollTo({ top, behavior: 'auto' });
+        };
+
+        const clearDraft = () => {
+            try {
+                sessionStorage.removeItem(DRAFT_KEY);
+                sessionStorage.removeItem(SCROLL_KEY);
+            } catch (error) {
+                // Abaikan.
+            }
+        };
+
+        const checkedRoom = () => roomInputs().find((input) => input.checked) || null;
+        const visitorType = () => (visitorInputs().some((input) => input.checked && input.value === 'external') ? 'external' : 'internal');
+
+        let hintTimer = null;
+        const hint = (text) => {
+            const el = document.querySelector('#picker-hint');
+            if (!el) return;
+            el.textContent = text;
+            window.clearTimeout(hintTimer);
+            hintTimer = window.setTimeout(() => { el.textContent = ''; }, 6000);
+        };
+
+        const pulse = (el) => {
+            if (!el) return;
+            el.classList.remove('is-pulse');
+            void el.offsetWidth;
+            el.classList.add('is-pulse');
+        };
 
         const syncRecap = () => {
             const chosen = checkedRoom();
-            if (recapRoom) recapRoom.textContent = chosen ? chosen.dataset.roomName : 'Belum dipilih';
+            if (recapRoom) {
+                recapRoom.textContent = chosen ? chosen.dataset.roomName : 'Belum dipilih';
+                recapRoom.classList.toggle('is-set', Boolean(chosen));
+            }
             if (!recapPrice) return;
 
             const raw = chosen ? (visitorType() === 'external' ? chosen.dataset.priceExternal : chosen.dataset.priceInternal) : '';
@@ -80,13 +122,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (raw === '' || raw === undefined) {
                 recapPrice.textContent = chosen ? 'belum diatur' : '-';
             } else {
-                recapPrice.textContent = Number.isFinite(price) ? currency.format(price) : 'belum diatur';
+                recapPrice.textContent = Number.isFinite(price) ? money.format(price) : 'belum diatur';
             }
         };
 
         const markSelectedUnit = () => {
             const chosen = checkedRoom();
-            roomInputs.forEach((input) => {
+            roomInputs().forEach((input) => {
                 const row = input.closest('.unit-row') || input.closest('[data-room-card]');
                 if (row) row.classList.toggle('is-selected', input === chosen);
             });
@@ -111,6 +153,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     status.textContent = status.dataset.original;
                     delete status.dataset.original;
                 }
+            });
+            document.querySelectorAll('[data-header-room]').forEach((head) => {
+                head.classList.toggle('is-chosen', Boolean(chosen) && head.dataset.headerRoom === chosen.value);
             });
         };
 
@@ -142,59 +187,152 @@ document.addEventListener('DOMContentLoaded', () => {
             syncRecap();
         };
 
-        const goTo = (params) => {
+        const buildUrl = (params, withPartial) => {
             const url = new URL(window.location.href);
-            Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
-            window.location.assign(url.toString());
+            Object.entries(params).forEach(([key, value]) => {
+                if (value === null || value === undefined || value === '') url.searchParams.delete(key);
+                else url.searchParams.set(key, String(value));
+            });
+            if (withPartial) url.searchParams.set('partial', 'schedule');
+            else url.searchParams.delete('partial');
+            return url;
+        };
+
+        const swapBlock = (selector, doc) => {
+            const fresh = doc.querySelector(selector);
+            const current = document.querySelector(selector);
+            if (!fresh || !current) return false;
+            current.replaceWith(fresh);
+            return true;
+        };
+
+        const syncHidden = () => {
+            const block = document.querySelector('#picker-block');
+            if (!block) return;
+            if (dateInput && block.dataset.date) dateInput.value = block.dataset.date;
+            if (block.dataset.session) sessionInput.value = block.dataset.session;
+            if (recapDate && block.dataset.dateLabel) recapDate.textContent = block.dataset.dateLabel;
+            if (recapSession && block.dataset.sessionLabel) recapSession.textContent = block.dataset.sessionLabel;
+        };
+
+        let requestId = 0;
+        const loadPartial = (params, after) => {
+            const id = ++requestId;
+            const pretty = buildUrl(params, false).toString();
+            const fallback = () => {
+                saveDraft();
+                saveScroll();
+                window.location.assign(pretty);
+            };
+
+            if (!window.fetch || typeof DOMParser === 'undefined') {
+                fallback();
+                return;
+            }
+
+            document.querySelector('#picker-block')?.classList.add('is-loading');
+            fetch(buildUrl(params, true).toString(), { credentials: 'same-origin' })
+                .then((res) => (res.ok ? res.text() : Promise.reject(new Error('HTTP ' + res.status))))
+                .then((html) => {
+                    if (id !== requestId) return;
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const swapped = swapBlock('#picker-block', doc);
+                    swapBlock('#jadwal', doc);
+                    if (!swapped) throw new Error('blok jadwal tidak ditemukan');
+
+                    syncHidden();
+                    window.history.replaceState(null, '', pretty);
+                    restoreDraft();
+                    applySelection();
+                    if (after) after();
+                })
+                .catch(() => {
+                    if (id === requestId) fallback();
+                })
+                .finally(() => {
+                    if (id === requestId) document.querySelector('#picker-block')?.classList.remove('is-loading');
+                });
+        };
+
+        const chooseSlot = (roomId, sessionId) => {
+            const apply = () => {
+                const radio = roomInputs().find((input) => input.value === String(roomId));
+                if (!radio) return;
+                if (radio.disabled) {
+                    hint((radio.dataset.roomName || 'Unit') + ' baru saja terisi di sesi ini, silakan pilih unit lain.');
+                    return;
+                }
+                radio.checked = true;
+                applySelection();
+                saveDraft();
+                const row = radio.closest('.unit-row');
+                pulse(row);
+                row?.scrollIntoView({ behavior: motion, block: 'center' });
+                pulse(document.querySelector('[data-slot-room="' + roomId + '"][data-slot-session="' + sessionId + '"]'));
+            };
+
+            if (String(sessionId) === String(sessionInput.value)) {
+                apply();
+                return;
+            }
+            loadPartial({ session_id: sessionId }, apply);
         };
 
         bookingForm.addEventListener('input', saveDraft);
         bookingForm.addEventListener('change', saveDraft);
         bookingForm.addEventListener('submit', clearDraft);
-        document.querySelectorAll('a.date-chip, a.date-strip-arrow').forEach((link) => {
-            link.addEventListener('click', saveDraft);
+
+        document.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) return;
+            if (event.defaultPrevented || event.button !== 0) return;
+
+            const cell = event.target.closest('[data-pick-room]');
+            if (cell) {
+                event.preventDefault();
+                chooseSlot(cell.dataset.pickRoom, cell.dataset.pickSession);
+                return;
+            }
+
+            const link = event.target.closest('#picker-block a[href]');
+            if (!link) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+            const params = new URL(link.href, window.location.href).searchParams;
+            if (!params.get('date') && !params.get('session_id')) return;
+            event.preventDefault();
+
+            if (link.dataset.sessionPick) {
+                document.querySelectorAll('[data-session-pick]').forEach((item) => {
+                    const on = item === link;
+                    item.classList.toggle('is-active', on);
+                    item.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+            }
+            loadPartial(Object.fromEntries(params));
         });
 
-        roomInputs.forEach((input) => input.addEventListener('change', applySelection));
-        visitorInputs.forEach((input) => input.addEventListener('change', applyVisitorType));
+        document.addEventListener('change', (event) => {
+            const el = event.target;
+            if (!(el instanceof Element)) return;
 
-        document.querySelectorAll('[data-pick-room]').forEach((button) => {
-            button.addEventListener('click', () => {
-                const radio = roomInputs.find((input) => input.value === button.dataset.pickRoom);
-                if (!radio || radio.disabled) return;
-
-                roomInputs.forEach((input) => { input.checked = input === radio; });
-
-                if (button.dataset.pickSession === sessionInput.value) {
-                    applySelection();
-                    bookingSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    return;
-                }
-
-                sessionInput.value = button.dataset.pickSession;
-                saveDraft();
-                goTo({ session_id: button.dataset.pickSession });
-            });
-        });
-
-        document.querySelectorAll('[data-session-pick]').forEach((button) => {
-            button.addEventListener('click', () => {
-                if (button.classList.contains('is-active')) return;
-                saveDraft();
-                goTo({ session_id: button.dataset.sessionPick });
-            });
-        });
-
-        const dateJump = document.querySelector('[data-date-jump]');
-        dateJump?.addEventListener('change', () => {
-            if (!dateJump.value) return;
-            saveDraft();
-            goTo({ date: dateJump.value });
+            if (el.name === 'room_id') {
+                applySelection();
+                pulse(el.closest('.unit-row'));
+                return;
+            }
+            if (el.name === 'visitor_type') {
+                applyVisitorType();
+                return;
+            }
+            if (el.hasAttribute('data-date-jump') && el.value) {
+                loadPartial({ date: el.value, start: '' });
+            }
         });
 
         restoreDraft();
         applyVisitorType();
         applySelection();
+        restoreScroll();
     }
 
     const cartForm = document.querySelector('#order-form');

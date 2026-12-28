@@ -381,9 +381,10 @@ main {
 
 .segment-body {
     display: grid;
-    gap: 4px;
+    gap: 5px;
+    min-height: 84px;
     height: 100%;
-    padding: 13px 15px;
+    padding: 14px 15px;
     border: 1px solid #d0d5dd;
     border-radius: 12px;
     background: #fff;
@@ -419,17 +420,21 @@ main {
     background: #fffaf7;
 }
 
-.segment input:checked + .segment-body {
+.segment.is-active .segment-body {
     border-color: var(--primary);
     background: #fff7f2;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
-.segment input:checked + .segment-body .segment-mark {
+.segment.is-active .segment-head {
+    color: var(--primary-dark);
+}
+
+.segment.is-active .segment-mark {
     border-color: var(--primary);
 }
 
-.segment input:checked + .segment-body .segment-mark::after {
+.segment.is-active .segment-mark::after {
     content: "";
     position: absolute;
     inset: 3px;
@@ -437,9 +442,32 @@ main {
     background: var(--primary);
 }
 
-.segment input:focus-visible + .segment-body {
+.segment:focus-visible {
+    outline: none;
+}
+
+.segment:focus-visible .segment-body {
     outline: 3px solid rgba(37, 99, 235, 0.28);
     outline-offset: 2px;
+}
+
+.segment-flag {
+    margin-left: auto;
+    color: var(--primary-dark);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.segment-count {
+    color: var(--danger);
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.segment-count.ok {
+    color: var(--success);
 }
 
 input,
@@ -1206,19 +1234,35 @@ tbody tr:hover {
 }
 
 .date-strip-arrow {
-    width: 44px;
-    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    min-height: 58px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
     color: var(--navy);
     cursor: pointer;
-    font-size: 16px;
+    font-size: 26px;
+    line-height: 1;
     flex: 0 0 auto;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
 .date-strip-arrow:hover {
-    background: var(--background);
+    border-color: var(--primary);
+    background: #fff7f2;
+    color: var(--primary-dark);
+}
+
+.date-strip-arrow:active {
+    transform: translateY(1px);
+}
+
+.date-strip-arrow.is-off {
+    opacity: 0.4;
+    pointer-events: none;
 }
 
 .date-strip-days {
@@ -1231,7 +1275,13 @@ tbody tr:hover {
 }
 
 .date-chip {
-    min-width: 92px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 84px;
+    min-height: 58px;
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
@@ -1240,6 +1290,7 @@ tbody tr:hover {
     cursor: pointer;
     color: inherit;
     flex: 1 0 auto;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
 }
 
 .date-chip .dow {
@@ -1261,11 +1312,22 @@ tbody tr:hover {
 
 .date-chip:hover {
     border-color: var(--primary);
+    background: #fff7f2;
+}
+
+.date-chip:active {
+    transform: translateY(1px);
+}
+
+.date-chip.is-today {
+    border-color: #f3c9b4;
+    background: #fffbf8;
 }
 
 .date-chip.is-active {
     background: var(--primary);
     border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
 .date-chip.is-active .dow,
@@ -1273,10 +1335,65 @@ tbody tr:hover {
     color: #fff;
 }
 
-.date-chip.is-disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+.date-chip:focus-visible,
+.date-strip-arrow:focus-visible,
+.date-strip-today:focus-visible,
+.segment:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.28);
+    outline-offset: 2px;
+}
+
+.date-strip-today {
+    display: inline-flex;
+    align-items: center;
+    min-height: 58px;
+    padding: 0 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--primary-dark);
+    font-size: 12.5px;
+    font-weight: 750;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    cursor: pointer;
+}
+
+.date-strip-today:hover {
+    border-color: var(--primary);
+    background: #f5f8ff;
+}
+
+.picker-block {
+    position: relative;
+    transition: opacity 0.15s ease;
+}
+
+.picker-block.is-loading {
+    opacity: 0.55;
     pointer-events: none;
+}
+
+.picker-block.is-loading::after {
+    content: "Memperbarui jadwal...";
+    position: absolute;
+    top: 2px;
+    right: 0;
+    color: var(--primary-dark);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.picker-hint {
+    min-height: 18px;
+    margin: 0 0 6px;
+    color: var(--danger);
+    font-size: 12.5px;
+    font-weight: 650;
+}
+
+.picker-hint:empty {
+    display: none;
 }
 
 .date-strip .date-strip-jump {
@@ -1347,6 +1464,7 @@ tbody tr:hover {
 }
 
 .unit-row {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 10px;
@@ -1439,6 +1557,49 @@ tbody tr:hover {
     border-color: var(--primary);
     background: #f5f8ff;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.13);
+}
+
+.unit-picked {
+    display: none;
+    position: absolute;
+    top: -9px;
+    right: 10px;
+    padding: 2px 8px;
+    border: 1px solid var(--primary);
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.unit-row.is-selected .unit-picked {
+    display: block;
+}
+
+@keyframes kantinPulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.38);
+    }
+    100% {
+        box-shadow: 0 0 0 14px rgba(37, 99, 235, 0);
+    }
+}
+
+.is-pulse {
+    animation: kantinPulse 0.7s ease-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .is-pulse {
+        animation: none;
+    }
+}
+
+#recap-room.is-set {
+    color: var(--primary-dark);
 }
 
 /* Harga mengikuti jenis pemesan yang terpilih. */
@@ -1554,10 +1715,59 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
     font-size: 12px;
 }
 
+.schedule-table td {
+    padding: 4px;
+}
+
 .slot {
     display: grid;
     gap: 4px;
     justify-items: center;
+}
+
+/* Sel yang kosong dibungkus tombol supaya seluruh area sel bisa diklik. */
+.schedule-table button.slot {
+    width: 100%;
+    min-height: 84px;
+    padding: 10px 8px;
+    border: 1px dashed transparent;
+    border-radius: 10px;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.schedule-table button.slot:hover {
+    background: var(--success-soft);
+    border-color: var(--success);
+}
+
+.schedule-table button.slot:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.28);
+    outline-offset: 1px;
+}
+
+.slot-pick {
+    justify-self: center;
+    margin-top: 2px;
+    padding: 2px 10px;
+    border: 1px solid #cfd6e4;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--primary-dark);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.schedule-table button.slot:hover .slot-pick {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
 }
 
 .slot-status {
@@ -1597,6 +1807,33 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
 .schedule-table td.is-chosen {
     background: var(--info-soft);
     border-color: var(--primary);
+    box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.schedule-table td.is-chosen .slot-pick {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+
+.schedule-table thead th.is-chosen {
+    background: #e8efff;
+    border-color: var(--primary);
+    color: var(--primary-dark);
+}
+
+.schedule-table tbody tr.is-current th {
+    background: #f5f8ff;
+}
+
+.row-flag {
+    display: block;
+    margin-top: 3px;
+    color: var(--primary-dark);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
 }
 
 .schedule-table td.is-free:hover {
@@ -1825,6 +2062,14 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
     .date-strip-days {
         order: 3;
         width: 100%;
+    }
+
+    .date-chip {
+        min-width: 74px;
+    }
+
+    .date-strip .date-strip-jump {
+        flex: 1 1 130px;
     }
 
     .step-bar {

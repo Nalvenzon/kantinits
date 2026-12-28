@@ -29,9 +29,18 @@ foreach ($sessions as $session) {
     }
 }
 
-$weekStart = isset($_GET['start']) && is_string($_GET['start']) ? $_GET['start'] : $today;
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekStart) || $weekStart < $today || $weekStart > $maxDate) {
-    $weekStart = $today;
+$weekRequested = isset($_GET['start']) && is_string($_GET['start']) ? $_GET['start'] : '';
+$weekExplicit = (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $weekRequested)
+    && $weekRequested >= $today && $weekRequested <= $maxDate;
+$weekStart = $weekExplicit ? $weekRequested : $today;
+
+// Kalau tanggal dipilih tanpa minta minggu tertentu (misal lewat input tanggal), geser strip-nya
+// supaya tanggal itu ikut kelihatan. Navigasi panah minggu tetap menghormati minggu yang diminta.
+if (!$weekExplicit) {
+    $weekEnd = date('Y-m-d', strtotime($weekStart . ' +6 days'));
+    if ($date < $weekStart || $date > $weekEnd) {
+        $weekStart = $date < $today ? $today : $date;
+    }
 }
 
 $dayList = [];
@@ -83,6 +92,38 @@ foreach ($schedule as $room) {
     if (($slot['is_available'] ?? false) === true) {
         $availableUnits++;
     }
+}
+
+// Jumlah unit kosong per sesi dipakai untuk menandai tombol sesi sebelum user klik.
+$sessionCounts = [];
+foreach ($schedule as $room) {
+    foreach ($room['slots'] as $slot) {
+        $slotSession = (int) $slot['session_id'];
+        $sessionCounts[$slotSession] ??= ['free' => 0, 'total' => 0];
+        $sessionCounts[$slotSession]['total']++;
+        if (($slot['is_available'] ?? false) === true) {
+            $sessionCounts[$slotSession]['free']++;
+        }
+    }
+}
+
+$sessionRecapLabel = $selectedSession !== null
+    ? $selectedSession['name'] . (session_time_label($selectedSession['start_time'], $selectedSession['end_time']) !== ''
+        ? ' · ' . str_replace(' - ', '-', session_time_label($selectedSession['start_time'], $selectedSession['end_time']))
+        : '')
+    : '';
+
+// Mode partial: hanya blok jadwal & pemilih unit yang dikirim, dipakai app.js supaya halaman tidak reload.
+if (($_GET['partial'] ?? '') === 'schedule') {
+    if ($selectedSession === null) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: text/html; charset=UTF-8');
+    header('Cache-Control: no-store');
+    require __DIR__ . '/app/views/booking-picker.php';
+    require __DIR__ . '/app/views/booking-jadwal.php';
+    exit;
 }
 
 require __DIR__ . '/app/views/public_header.php';
@@ -208,128 +249,7 @@ require __DIR__ . '/app/views/public_header.php';
                     </div>
                 </div>
 
-                <div class="form-section">
-                    <h3 class="form-section-title">4. Tanggal &amp; Sesi</h3>
-                    <p class="form-section-note">
-                        <?= e(format_date_id($date)) ?> — ganti tanggal atau sesinya di sini, isian form di atas tetap tersimpan.
-                    </p>
-
-                    <div class="date-strip">
-                        <?php if ($weekPrev !== ''): ?>
-                            <a class="date-strip-arrow" href="<?= e(url('index.php?date=' . $weekPrev . '&start=' . $weekPrev . '&session_id=' . $sessionId)) ?>" aria-label="Minggu sebelumnya">&lsaquo;</a>
-                        <?php else: ?>
-                            <span class="date-strip-arrow" aria-hidden="true" style="opacity: .4; pointer-events: none">&lsaquo;</span>
-                        <?php endif; ?>
-
-                        <div class="date-strip-days">
-                            <?php foreach ($dayList as $day): ?>
-                                <a
-                                    class="date-chip <?= $day === $date ? 'is-active' : '' ?>"
-                                    href="<?= e(url('index.php?date=' . $day . '&start=' . $weekStart . '&session_id=' . $sessionId)) ?>"
-                                >
-                                    <span class="dow"><?= e(date('D', strtotime($day))) ?></span>
-                                    <span class="day"><?= e(date('j M', strtotime($day))) ?></span>
-                                </a>
-                            <?php endforeach; ?>
-                        </div>
-
-                        <?php if ($weekNext !== ''): ?>
-                            <a class="date-strip-arrow" href="<?= e(url('index.php?date=' . $weekNext . '&start=' . $weekNext . '&session_id=' . $sessionId)) ?>" aria-label="Minggu berikutnya">&rsaquo;</a>
-                        <?php else: ?>
-                            <span class="date-strip-arrow" aria-hidden="true" style="opacity: .4; pointer-events: none">&rsaquo;</span>
-                        <?php endif; ?>
-
-                        <input class="date-strip-jump" type="date" data-date-jump value="<?= e($date) ?>" min="<?= e($today) ?>" max="<?= e($maxDate) ?>" aria-label="Lompat ke tanggal lain">
-                    </div>
-
-                    <div class="segmented" style="margin-top: 14px" role="group" aria-label="Sesi booking">
-                        <?php foreach ($sessions as $session): ?>
-                            <button
-                                class="segment <?= (int) $session['id'] === $sessionId ? 'is-active' : '' ?>"
-                                type="button"
-                                data-session-pick="<?= (int) $session['id'] ?>"
-                                aria-pressed="<?= (int) $session['id'] === $sessionId ? 'true' : 'false' ?>"
-                            >
-                                <span class="segment-body">
-                                    <span class="segment-head"><span class="segment-mark"></span><?= e($session['name']) ?></span>
-                                    <small>
-                                        <?= $session['start_time'] !== null
-                                            ? e(substr((string) $session['start_time'], 0, 5)) . ' - ' . e(substr((string) $session['end_time'], 0, 5))
-                                            : 'Jam sesi belum diatur' ?>
-                                    </small>
-                                </span>
-                            </button>
-                        <?php endforeach; ?>
-                    </div>
-                </div>
-
-                <div class="form-section">
-                    <h3 class="form-section-title">5. Pilih Unit VIP</h3>
-                    <p class="form-section-note">Harga mengikuti jenis pemesanan di atas. Sesi terpilih: <strong><?= e($selectedSession['name']) ?></strong>.</p>
-
-                    <?php if ($groups === []): ?>
-                        <div class="empty-state"><strong>Belum ada unit VIP</strong>Jalankan <code>php database/migrate-vip-units-pricing.php</code> untuk membuat 9 unit VIP beserta harganya.</div>
-                    <?php else: ?>
-                        <div class="vip-groups">
-                            <?php foreach ($groups as $group): ?>
-                                <?php $openUnits = array_filter($group['units'], static fn (array $unit): bool => ($unit['active_slot']['is_available'] ?? false) === true); ?>
-                                <article class="vip-group">
-                                    <div class="vip-group-media">
-                                        <?php if (!empty($group['image'])): ?>
-                                            <img src="<?= e(asset($group['image'])) ?>" alt="<?= e($group['name']) ?>" loading="lazy">
-                                        <?php endif; ?>
-                                        <?php if (!empty($group['image_2'])): ?>
-                                            <img src="<?= e(asset($group['image_2'])) ?>" alt="<?= e($group['name']) ?> foto kedua" loading="lazy">
-                                        <?php endif; ?>
-                                    </div>
-                                    <div class="vip-group-body">
-                                        <div class="vip-group-head">
-                                            <h3><?= e($group['name']) ?></h3>
-                                            <span class="badge badge-<?= count($openUnits) > 0 ? 'success' : 'danger' ?>">
-                                                <?= count($openUnits) > 0 ? count($openUnits) . ' unit kosong' : 'semua terisi' ?>
-                                            </span>
-                                        </div>
-
-                                        <div class="unit-list">
-                                            <?php foreach ($group['units'] as $unit): ?>
-                                                <?php $slot = $unit['active_slot']; ?>
-                                                <?php $isAvailable = ($slot['is_available'] ?? false) === true; ?>
-                                                <label class="unit-row <?= $isAvailable ? '' : 'is-off' ?>" data-room-card="<?= (int) $unit['room_id'] ?>">
-                                                    <input
-                                                        type="radio"
-                                                        name="room_id"
-                                                        value="<?= (int) $unit['room_id'] ?>"
-                                                        data-room-pick
-                                                        data-room-name="<?= e($unit['room_name']) ?>"
-                                                        data-price-internal="<?= $slot['price_internal'] !== null ? (int) $slot['price_internal'] : '' ?>"
-                                                        data-price-external="<?= $slot['price_external'] !== null ? (int) $slot['price_external'] : '' ?>"
-                                                        <?= $isAvailable ? '' : 'disabled' ?>
-                                                    >
-                                                    <span class="unit-row-body">
-                                                        <span class="unit-top">
-                                                            <strong class="unit-name"><?= e($unit['unit_label'] !== '' ? $unit['unit_label'] : $unit['room_name']) ?></strong>
-                                                            <span class="unit-price" data-price="internal">
-                                                                <?= $slot['price_internal'] !== null ? e(format_rupiah($slot['price_internal'])) : 'belum diatur' ?>
-                                                            </span>
-                                                            <span class="unit-price" data-price="external">
-                                                                <?= $slot['price_external'] !== null ? e(format_rupiah($slot['price_external'])) : 'belum diatur' ?>
-                                                            </span>
-                                                        </span>
-                                                        <small class="unit-fac"><?= e($unit['facilities'] ?: 'Tanpa fasilitas') ?></small>
-                                                        <span class="unit-meta">
-                                                            <span><?= $unit['capacity'] !== null ? (int) $unit['capacity'] . ' seat' : 'kapasitas bebas' ?></span>
-                                                            <span class="unit-status <?= $isAvailable ? 'ok' : '' ?>"><?= e($slot['status_label'] ?? 'Tidak tersedia') ?></span>
-                                                        </span>
-                                                    </span>
-                                                </label>
-                                            <?php endforeach; ?>
-                                        </div>
-                                    </div>
-                                </article>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
+                <?php require __DIR__ . '/app/views/booking-picker.php'; ?>
 
                 <div class="form-actions">
                     <p>Setelah dikirim, booking langsung tercatat dan kamu diarahkan ke daftar stand untuk pesan menu.</p>
@@ -341,13 +261,11 @@ require __DIR__ . '/app/views/public_header.php';
                 <h3 class="recap-title">Ringkasan Booking</h3>
                 <div class="recap-item">
                     <span class="recap-label">Tanggal</span>
-                    <strong class="recap-value"><?= e(format_date_id($date)) ?></strong>
+                    <strong class="recap-value" id="recap-date"><?= e(format_date_id($date)) ?></strong>
                 </div>
                 <div class="recap-item">
                     <span class="recap-label">Sesi</span>
-                    <strong class="recap-value" id="recap-session">
-                        <?= e($selectedSession['name']) ?><?= $selectedSession['start_time'] !== null ? ' · ' . e(substr((string) $selectedSession['start_time'], 0, 5)) . '-' . e(substr((string) $selectedSession['end_time'], 0, 5)) : '' ?>
-                    </strong>
+                    <strong class="recap-value" id="recap-session"><?= e($sessionRecapLabel) ?></strong>
                 </div>
                 <div class="recap-item">
                     <span class="recap-label">Unit VIP</span>
@@ -368,98 +286,7 @@ require __DIR__ . '/app/views/public_header.php';
         </div>
     </section>
 
-    <section class="card card-pad section" id="jadwal">
-        <div class="section-title">
-            <div>
-                <h2>Jadwal &amp; Harga Semua Sesi</h2>
-                <p><?= e(format_date_id($date)) ?> — status tiap sesi per unit VIP.</p>
-            </div>
-        </div>
-
-        <div class="schedule-legend">
-            <span class="legend-item"><span class="legend-swatch free"></span> Kosong</span>
-            <span class="legend-item"><span class="legend-swatch booked"></span> Sudah Dibooking</span>
-            <span class="legend-item"><span class="legend-swatch chosen"></span> Pilihan Anda</span>
-        </div>
-
-        <div class="schedule-table-wrap">
-            <table class="schedule-table">
-                <thead>
-                    <tr>
-                        <th>Sesi</th>
-                        <?php foreach ($schedule as $room): ?>
-                            <th>
-                                <?= e($room['vip_group'] !== null && $room['vip_group'] !== '' ? $room['vip_group'] : $room['room_name']) ?>
-                                <small><?= e($room['unit_label'] !== '' ? $room['unit_label'] : 'Unit') ?></small>
-                            </th>
-                        <?php endforeach; ?>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($sessions as $session): ?>
-                        <tr>
-                            <th>
-                                <strong><?= e($session['name']) ?></strong>
-                                <small>
-                                    <?= $session['start_time'] !== null
-                                        ? e(substr((string) $session['start_time'], 0, 5)) . ' - ' . e(substr((string) $session['end_time'], 0, 5))
-                                        : 'Jam belum diatur' ?>
-                                </small>
-                            </th>
-                            <?php foreach ($schedule as $room): ?>
-                                <?php
-                                $slot = null;
-                                foreach ($room['slots'] as $candidate) {
-                                    if ((int) $candidate['session_id'] === (int) $session['id']) {
-                                        $slot = $candidate;
-                                        break;
-                                    }
-                                }
-                                $statusLabel = $slot['status_label'] ?? '-';
-                                $slotClass = $slot === null ? '' : ($slot['is_available'] ? 'free' : 'booked');
-                                ?>
-                                <td
-                                    class="<?= $slotClass !== '' ? 'is-' . $slotClass : '' ?>"
-                                    data-slot-room="<?= (int) $room['room_id'] ?>"
-                                    data-slot-session="<?= (int) $session['id'] ?>"
-                                >
-                                    <div class="slot <?= $slotClass ?>">
-                                        <span class="slot-status"><?= e($statusLabel) ?></span>
-                                        <span class="slot-time">
-                                            <?= $session['start_time'] !== null
-                                                ? e(substr((string) $session['start_time'], 0, 5)) . ' - ' . e(substr((string) $session['end_time'], 0, 5))
-                                                : '' ?>
-                                        </span>
-                                        <span class="slot-price" data-price="internal">
-                                            <?= $slot !== null && $slot['price_internal'] !== null ? e(format_rupiah($slot['price_internal'])) : '-' ?>
-                                        </span>
-                                        <span class="slot-price" data-price="external">
-                                            <?= $slot !== null && $slot['price_external'] !== null ? e(format_rupiah($slot['price_external'])) : '-' ?>
-                                        </span>
-                                        <?php if ($slot !== null && $slot['is_available']): ?>
-                                            <button
-                                                class="button button-small button-secondary"
-                                                type="button"
-                                                data-pick-room="<?= (int) $room['room_id'] ?>"
-                                                data-pick-session="<?= (int) $session['id'] ?>"
-                                            >Pilih</button>
-                                        <?php endif; ?>
-                                    </div>
-                                </td>
-                            <?php endforeach; ?>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </section>
+    <?php require __DIR__ . '/app/views/booking-jadwal.php'; ?>
 <?php endif; ?>
-
-<script>
-    window.KANTIN_SESSIONS = <?= json_encode(array_map(static fn (array $s): array => [
-        'id' => (int) $s['id'],
-        'label' => $s['name'] . ($s['start_time'] !== null ? ' · ' . substr((string) $s['start_time'], 0, 5) . '-' . substr((string) $s['end_time'], 0, 5) : ''),
-    ], $sessions), JSON_UNESCAPED_SLASHES) ?>;
-</script>
 
 <?php require __DIR__ . '/app/views/public_footer.php'; ?>

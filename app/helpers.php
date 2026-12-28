@@ -167,6 +167,30 @@ function format_date_id(string $date): string
         . $months[(int) $parsed->format('n') - 1] . ' ' . $parsed->format('Y');
 }
 
+function day_short_id(string $date): string
+{
+    $days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+    return $days[(int) (new DateTimeImmutable($date))->format('w')];
+}
+
+function month_short_id(string $date): string
+{
+    $months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    $parsed = new DateTimeImmutable($date);
+
+    return $parsed->format('j') . ' ' . $months[(int) $parsed->format('n') - 1];
+}
+
+function session_time_label(?string $start, ?string $end): string
+{
+    if ($start === null || $start === '' || $end === null || $end === '') {
+        return '';
+    }
+
+    return substr($start, 0, 5) . ' - ' . substr($end, 0, 5);
+}
+
 function visitor_type_label(string $type): string
 {
     return $type === 'external' ? 'Eksternal' : 'Internal';
