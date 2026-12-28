@@ -99,18 +99,19 @@ require __DIR__ . '/app/views/public_header.php';
 
         <?php if ($booking['status'] === 'pending'): ?>
             <div class="alert alert-info" style="margin-top: 22px">
-                Booking kamu sedang diperiksa admin. Room ditahan sementara untuk booking ini sampai disetujui atau ditolak.
+                Booking lama masih berstatus diperiksa. Booking baru langsung tercatat dan berstatus disetujui.
                 Stand dan menu sudah bisa dipilih sekarang.
             </div>
             <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pilih Stand &amp; Pesan Menu</a>
         <?php elseif ($booking['status'] === 'approved'): ?>
             <div class="alert alert-success" style="margin-top: 22px">
-                Booking sudah disetujui. Kamu sekarang bisa memilih stand dan menu.
+                Booking <?= e($booking['code']) ?> atas nama <?= e($booking['customer_name']) ?> sudah tercatat.
+                Unit VIP dan pesanan menu kamu sudah dikunci untuk sesi ini.
             </div>
-            <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pesan Menu</a>
+            <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pesan Menu Lagi</a>
         <?php elseif ($booking['status'] === 'rejected'): ?>
             <div class="alert alert-error" style="margin-top: 22px">
-                Booking ditolak. Silakan hubungi admin kantin untuk informasi lebih lanjut.
+                Booking ditolak. Silakan hubungi kantin untuk informasi lebih lanjut.
             </div>
         <?php elseif ($booking['status'] === 'cancelled'): ?>
             <div class="alert alert-warning" style="margin-top: 22px">
@@ -118,6 +119,10 @@ require __DIR__ . '/app/views/public_header.php';
             </div>
         <?php else: ?>
             <div class="alert alert-info" style="margin-top: 22px">Booking sudah selesai digunakan.</div>
+        <?php endif; ?>
+
+        <?php if (in_array($booking['status'], ['pending', 'approved'], true)): ?>
+            <?php require __DIR__ . '/app/views/wa-contact.php'; ?>
         <?php endif; ?>
     </section>
 <?php endif; ?>

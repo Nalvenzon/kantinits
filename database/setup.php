@@ -47,11 +47,6 @@ foreach (explode(";\n", $schema) as $query) {
     }
 }
 
-$seedRooms = $pdo->prepare('INSERT IGNORE INTO rooms (name, capacity) VALUES (?, NULL)');
-foreach (['VIP Room 1', 'VIP Room 2', 'VIP Room 3', 'VIP Room 4'] as $room) {
-    $seedRooms->execute([$room]);
-}
-
 $seedSessions = $pdo->prepare('INSERT IGNORE INTO sessions (name, start_time, end_time, sort_order) VALUES (?, ?, ?, ?)');
 foreach ([
     'Pagi' => ['08:00', '12:00', 1],
@@ -61,19 +56,33 @@ foreach ([
     $seedSessions->execute([$name, $start, $end, $sortOrder]);
 }
 
-$generatedPassword = null;
-$adminCount = (int) $pdo->query('SELECT COUNT(*) FROM admins')->fetchColumn();
+require_once __DIR__ . '/vip-units.php';
 
-if ($adminCount === 0) {
-    $username = getenv('ADMIN_USERNAME') ?: 'admin';
-    $password = getenv('ADMIN_PASSWORD') ?: substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'), 0, 14);
+$unitColumns = ['vip_group', 'unit_type', 'facilities'];
+$columnCheck = $pdo->prepare('
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
+');
+$missingUnitColumns = array_values(array_filter(
+    $unitColumns,
+    static function (string $column) use ($columnCheck): bool {
+        $columnCheck->execute(['rooms', $column]);
 
-    if (getenv('ADMIN_PASSWORD') === false) {
-        $generatedPassword = $password;
+        return (int) $columnCheck->fetchColumn() === 0;
     }
+));
 
-    $statement = $pdo->prepare('INSERT INTO admins (username, password_hash, name) VALUES (?, ?, ?)');
-    $statement->execute([$username, password_hash($password, PASSWORD_DEFAULT), 'Admin Kantin']);
+$priceHasVisitorType = true;
+$columnCheck->execute(['room_session_prices', 'visitor_type']);
+if ((int) $columnCheck->fetchColumn() === 0) {
+    $priceHasVisitorType = false;
+}
+
+if ($missingUnitColumns !== [] || !$priceHasVisitorType) {
+    $unitSummary = null;
+} else {
+    $unitSummary = vip_units_seed($pdo);
 }
 
 if (in_array('--demo', $argv, true)) {
@@ -82,11 +91,9 @@ if (in_array('--demo', $argv, true)) {
 }
 
 echo "Setup selesai. Database: {$database['name']}\n";
-echo "Username admin: " . (getenv('ADMIN_USERNAME') ?: 'admin') . "\n";
 
-if ($generatedPassword !== null) {
-    echo "Password admin: {$generatedPassword}\n";
-    echo "Simpan password ini; password tidak akan ditampilkan lagi.\n";
+if ($unitSummary !== null) {
+    echo "Unit VIP: {$unitSummary['rooms']} unit, harga per sesi: {$unitSummary['prices']} entri (placeholder).\n";
 }
 
 if (isset($summary)) {
@@ -99,13 +106,14 @@ $expectedColumns = [
     ['bookings', 'pic_phone'],
     ['menu_items', 'stock'],
     ['order_items', 'requested_quantity'],
+    ['rooms', 'image'],
+    ['rooms', 'image_2'],
+    ['rooms', 'vip_group'],
+    ['rooms', 'unit_type'],
+    ['rooms', 'facilities'],
+    ['room_session_prices', 'visitor_type'],
 ];
 
-$columnCheck = $pdo->prepare('
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
-');
 $missingColumns = [];
 
 foreach ($expectedColumns as [$table, $column]) {
@@ -118,4 +126,6 @@ foreach ($expectedColumns as [$table, $column]) {
 if ($missingColumns !== []) {
     echo "\nDatabase lama terdeteksi, kolom berikut belum ada: " . implode(', ', $missingColumns) . ".\n";
     echo "Jalankan: php database/migrate-kantin-revisi.php\n";
+    echo "Lalu:     php database/migrate-rooms-gallery-price.php\n";
+    echo "Lalu:     php database/migrate-vip-units-pricing.php\n";
 }

@@ -16,16 +16,6 @@ function booking_active_sessions(): array
     ')->fetchAll();
 }
 
-function booking_active_rooms(): array
-{
-    return db()->query('
-        SELECT id, name, capacity, image, image_2
-        FROM rooms
-        WHERE active = 1
-        ORDER BY name
-    ')->fetchAll();
-}
-
 function booking_ensure_slots(PDO $pdo, string $date, int $sessionId): void
 {
     $statement = $pdo->prepare('
@@ -33,37 +23,6 @@ function booking_ensure_slots(PDO $pdo, string $date, int $sessionId): void
         SELECT id, ?, ? FROM rooms WHERE active = 1
     ');
     $statement->execute([$sessionId, $date]);
-}
-
-function booking_availability(string $date, int $sessionId): array
-{
-    $pdo = db();
-    $pdo->beginTransaction();
-    booking_ensure_slots($pdo, $date, $sessionId);
-    $pdo->commit();
-
-    $statement = $pdo->prepare('
-        SELECT r.id, r.name, r.capacity, r.image, r.image_2, p.price,
-               b.id AS booking_id, b.status
-        FROM rooms r
-        LEFT JOIN room_session_prices p ON p.room_id = r.id AND p.session_id = ?
-        LEFT JOIN room_slots s
-            ON s.room_id = r.id AND s.session_id = ? AND s.slot_date = ?
-        LEFT JOIN bookings b ON b.id = s.booking_id
-        WHERE r.active = 1
-        ORDER BY r.name
-    ');
-    $statement->execute([$sessionId, $sessionId, $date]);
-
-    return array_map(static function (array $room): array {
-        $room['is_available'] = $room['booking_id'] === null;
-        $room['availability_label'] = $room['is_available']
-            ? 'Tersedia'
-            : ($room['status'] === 'pending' ? 'Menunggu Konfirmasi' : 'Sudah Dibooking');
-        $room['price'] = $room['price'] !== null ? (int) $room['price'] : null;
-
-        return $room;
-    }, $statement->fetchAll());
 }
 
 function booking_find_by_code(string $code): ?array
@@ -207,8 +166,8 @@ function booking_create(array $input): array
             INSERT INTO bookings (
                 code, visitor_type, activity_title, nip, customer_name, department,
                 phone, pic_phone, email, purpose, notes,
-                booking_date, session_id, room_id, status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                booking_date, session_id, room_id, status, decided_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
         ');
         $insert->execute([
             $code,
@@ -225,7 +184,8 @@ function booking_create(array $input): array
             $date,
             $sessionId,
             $roomId,
-            'pending',
+            // Panel admin sudah dihapus, jadi booking langsung dianggap dikonfirmasi.
+            'approved',
         ]);
         $bookingId = (int) $pdo->lastInsertId();
 
@@ -241,114 +201,6 @@ function booking_create(array $input): array
     return booking_find_by_id($bookingId);
 }
 
-function booking_update_status(int $bookingId, string $newStatus): array
-{
-    $allowed = match ($newStatus) {
-        'approved' => ['pending'],
-        'rejected' => ['pending'],
-        'cancelled' => ['pending', 'approved'],
-        'completed' => ['approved'],
-        default => [],
-    };
-
-    if ($allowed === []) {
-        throw new BookingException('Status booking tidak valid.');
-    }
-
-    $pdo = db();
-    $pdo->beginTransaction();
-
-    try {
-        $statement = $pdo->prepare('SELECT * FROM bookings WHERE id = ? FOR UPDATE');
-        $statement->execute([$bookingId]);
-        $booking = $statement->fetch();
-
-        if (!$booking || !in_array($booking['status'], $allowed, true)) {
-            throw new BookingException('Booking tidak ditemukan atau statusnya sudah berubah.');
-        }
-
-        if ($newStatus === 'approved') {
-            $slot = $pdo->prepare('
-                SELECT booking_id FROM room_slots
-                WHERE room_id = ? AND session_id = ? AND slot_date = ?
-                FOR UPDATE
-            ');
-            $slot->execute([$booking['room_id'], $booking['session_id'], $booking['booking_date']]);
-            $slotData = $slot->fetch();
-
-            if (!$slotData || (int) $slotData['booking_id'] !== $bookingId) {
-                throw new BookingException('Slot ruang sudah tidak tersedia. Booking tidak dapat disetujui.');
-            }
-        }
-
-        $update = $pdo->prepare('
-            UPDATE bookings
-            SET status = ?, decided_at = NOW()
-            WHERE id = ?
-        ');
-        $update->execute([$newStatus, $bookingId]);
-
-        if (in_array($newStatus, ['rejected', 'cancelled'], true)) {
-            $release = $pdo->prepare('
-                UPDATE room_slots SET booking_id = NULL
-                WHERE booking_id = ?
-            ');
-            $release->execute([$bookingId]);
-        }
-
-        $pdo->commit();
-    } catch (Throwable $exception) {
-        $pdo->rollBack();
-        throw $exception;
-    }
-
-    return booking_find_by_id($bookingId);
-}
-
-function booking_list(array $filters = []): array
-{
-    $where = [];
-    $params = [];
-
-    if (!empty($filters['date'])) {
-        $where[] = 'b.booking_date = ?';
-        $params[] = $filters['date'];
-    }
-
-    if (!empty($filters['status'])) {
-        $where[] = 'b.status = ?';
-        $params[] = $filters['status'];
-    }
-
-    if (!empty($filters['search'])) {
-        $where[] = '(b.code LIKE ? OR b.nip LIKE ? OR b.customer_name LIKE ? OR b.department LIKE ? OR b.email LIKE ? OR b.activity_title LIKE ?)';
-        $search = '%' . $filters['search'] . '%';
-        $params[] = $search;
-        $params[] = $search;
-        $params[] = $search;
-        $params[] = $search;
-        $params[] = $search;
-        $params[] = $search;
-    }
-
-    $sql = '
-        SELECT b.*, r.name AS room_name, s.name AS session_name
-        FROM bookings b
-        INNER JOIN rooms r ON r.id = b.room_id
-        INNER JOIN sessions s ON s.id = b.session_id
-    ';
-
-    if ($where !== []) {
-        $sql .= ' WHERE ' . implode(' AND ', $where);
-    }
-
-    $sql .= ' ORDER BY b.booking_date DESC, s.sort_order, b.created_at DESC LIMIT 200';
-    $statement = db()->prepare($sql);
-    $statement->execute($params);
-
-    return $statement->fetchAll();
-}
-
 function booking_room_schedule(string $date): array
 {
     $pdo = db();
@@ -360,17 +212,21 @@ function booking_room_schedule(string $date): array
 
     $statement = $pdo->prepare('
         SELECT r.id AS room_id, r.name AS room_name, r.capacity, r.image, r.image_2,
+               r.vip_group, r.unit_type, r.facilities,
                s.id AS session_id, s.name AS session_name, s.start_time, s.end_time,
-               p.price,
+               pi.price AS price_internal, pe.price AS price_external,
                b.id AS booking_id, b.status
         FROM rooms r
         CROSS JOIN sessions s
-        LEFT JOIN room_session_prices p ON p.room_id = r.id AND p.session_id = s.id
+        LEFT JOIN room_session_prices pi
+            ON pi.room_id = r.id AND pi.session_id = s.id AND pi.visitor_type = \'internal\'
+        LEFT JOIN room_session_prices pe
+            ON pe.room_id = r.id AND pe.session_id = s.id AND pe.visitor_type = \'external\'
         LEFT JOIN room_slots slots
             ON slots.room_id = r.id AND slots.session_id = s.id AND slots.slot_date = ?
         LEFT JOIN bookings b ON b.id = slots.booking_id
         WHERE r.active = 1 AND s.active = 1
-        ORDER BY r.name, s.sort_order
+        ORDER BY COALESCE(r.vip_group, r.name), FIELD(r.unit_type, \'full\', \'sub1\', \'sub2\'), s.sort_order
     ');
     $statement->execute([$date]);
 
@@ -381,6 +237,10 @@ function booking_room_schedule(string $date): array
             $rooms[$roomId] = [
                 'room_id' => $roomId,
                 'room_name' => $row['room_name'],
+                'vip_group' => $row['vip_group'],
+                'unit_type' => $row['unit_type'],
+                'unit_label' => unit_type_label($row['unit_type']),
+                'facilities' => $row['facilities'],
                 'capacity' => $row['capacity'] !== null ? (int) $row['capacity'] : null,
                 'image' => $row['image'],
                 'image_2' => $row['image_2'],
@@ -394,7 +254,8 @@ function booking_room_schedule(string $date): array
             'session_name' => $row['session_name'],
             'start_time' => $row['start_time'],
             'end_time' => $row['end_time'],
-            'price' => $row['price'] !== null ? (int) $row['price'] : null,
+            'price_internal' => $row['price_internal'] !== null ? (int) $row['price_internal'] : null,
+            'price_external' => $row['price_external'] !== null ? (int) $row['price_external'] : null,
             'is_available' => $isAvailable,
             'status_label' => $isAvailable
                 ? 'Kosong'
@@ -405,48 +266,3 @@ function booking_room_schedule(string $date): array
     return array_values($rooms);
 }
 
-function booking_schedule(string $date): array
-{
-    $pdo = db();
-    $pdo->beginTransaction();
-    foreach (booking_active_sessions() as $session) {
-        booking_ensure_slots($pdo, $date, (int) $session['id']);
-    }
-    $pdo->commit();
-
-    $statement = $pdo->prepare('
-        SELECT r.id AS room_id, r.name AS room_name, r.capacity,
-               s.id AS session_id, s.name AS session_name, s.start_time, s.end_time,
-               p.price,
-               b.id AS booking_id, b.code, b.customer_name, b.department, b.status
-        FROM rooms r
-        CROSS JOIN sessions s
-        LEFT JOIN room_session_prices p ON p.room_id = r.id AND p.session_id = s.id
-        LEFT JOIN room_slots slots
-            ON slots.room_id = r.id AND slots.session_id = s.id AND slots.slot_date = ?
-        LEFT JOIN bookings b ON b.id = slots.booking_id
-        WHERE r.active = 1 AND s.active = 1
-        ORDER BY s.sort_order, r.name
-    ');
-    $statement->execute([$date]);
-
-    return $statement->fetchAll();
-}
-
-function booking_dashboard_stats(): array
-{
-    $row = db()->query("
-        SELECT
-            (SELECT COUNT(*) FROM bookings WHERE status = 'pending') AS pending_bookings,
-            (SELECT COUNT(*) FROM bookings WHERE booking_date = CURDATE() AND status IN ('pending', 'approved')) AS today_bookings,
-            (SELECT COUNT(*) FROM orders WHERE status IN ('pending', 'cooking', 'ready')) AS active_orders,
-            (SELECT COUNT(*) FROM bookings WHERE status = 'approved' AND booking_date = CURDATE()) AS approved_today
-    ")->fetch();
-
-    return [
-        'pending_bookings' => (int) $row['pending_bookings'],
-        'today_bookings' => (int) $row['today_bookings'],
-        'active_orders' => (int) $row['active_orders'],
-        'approved_today' => (int) $row['approved_today'],
-    ];
-}

@@ -21,7 +21,6 @@
         <nav class="main-nav" aria-label="Navigasi utama">
             <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'index.php' ? 'active' : '' ?>" href="<?= e(url('index.php')) ?>">Booking VIP</a>
             <a class="nav-link <?= basename($_SERVER['PHP_SELF']) === 'check-booking.php' ? 'active' : '' ?>" href="<?= e(url('check-booking.php')) ?>">Cek Booking</a>
-            <a class="nav-link" href="<?= e(url('admin/login.php')) ?>">Admin</a>
         </nav>
     </div>
 </header>

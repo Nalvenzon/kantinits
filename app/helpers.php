@@ -172,6 +172,38 @@ function visitor_type_label(string $type): string
     return $type === 'external' ? 'Eksternal' : 'Internal';
 }
 
+function unit_type_label(?string $unit): string
+{
+    return match ($unit) {
+        'full' => 'Full',
+        'sub1' => 'Sub 1',
+        'sub2' => 'Sub 2',
+        default => '',
+    };
+}
+
+/**
+ * Aturan kontak admin: H-1 dan sebelumnya tidak lewat WA, baru pada hari-H
+ * customer boleh WA admin (misal ada perubahan pesanan).
+ */
+function wa_admin_state(string $bookingDate): string
+{
+    $today = date('Y-m-d');
+
+    return match (true) {
+        $bookingDate === '' || $today < $bookingDate => 'before',
+        $today === $bookingDate => 'open',
+        default => 'closed',
+    };
+}
+
+function wa_admin_link(string $message): ?string
+{
+    $number = (string) config('contact.whatsapp', '');
+
+    return $number === '' ? null : 'https://wa.me/' . $number . '?text=' . rawurlencode($message);
+}
+
 function booking_status_label(string $status): string
 {
     return match ($status) {

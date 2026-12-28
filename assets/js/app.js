@@ -1,151 +1,201 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const bookingForm = document.querySelector('#booking-form');
-    const roomSelect = document.querySelector('#room_id');
-    const roomButtons = document.querySelectorAll('[data-room-id]');
+    const bookingForm = document.querySelector('#booking-form-el');
+    const bookingSection = document.querySelector('#booking-form');
+    const sessionInput = document.querySelector('#session_id');
     const recapRoom = document.querySelector('#recap-room');
     const recapVisitor = document.querySelector('#recap-visitor');
     const recapSession = document.querySelector('#recap-session');
     const recapPrice = document.querySelector('#recap-price');
-    const sessionInput = document.querySelector('#session_id');
-    const prices = window.KANTIN_PRICES || {};
     const sessions = window.KANTIN_SESSIONS || [];
 
-    const sessionLabel = (sessionId) => {
-        const match = sessions.find((item) => Number(item.id) === Number(sessionId));
-        return match ? match.label : '';
-    };
+    if (bookingForm && sessionInput) {
+        const money = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
+        const DRAFT_KEY = 'kantin-booking-draft';
+        const skipFields = new Set(['csrf_token', 'booking_date', 'session_id']);
+        const roomInputs = Array.from(bookingForm.querySelectorAll('input[name="room_id"]'));
+        const visitorInputs = Array.from(bookingForm.querySelectorAll('input[name="visitor_type"]'));
+        const nipField = bookingForm.querySelector('[data-visitor-only="internal"]');
+        const nipInput = bookingForm.querySelector('#nip');
+        const departmentInput = bookingForm.querySelector('#department');
+        const departmentLabel = bookingForm.querySelector('[data-department-label]');
 
-    const syncRecapPrice = () => {
-        if (!recapPrice || !roomSelect || !sessionInput) return;
-        const price = prices[roomSelect.value]?.[sessionInput.value];
-        recapPrice.textContent = price === undefined || price === null
-            ? '-'
-            : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(price);
-    };
+        const draftFields = () => Array.from(bookingForm.elements).filter((el) => el.name && !skipFields.has(el.name));
 
-    const syncRoomRecap = () => {
-        if (!recapRoom || !roomSelect) return;
-        const option = roomSelect.selectedOptions[0];
-        recapRoom.textContent = roomSelect.value && option ? option.textContent.trim() : 'Belum dipilih';
-        syncRecapPrice();
-    };
-
-    const markSelectedCard = () => {
-        roomButtons.forEach((button) => {
-            const card = button.closest('.room-preview') || button.closest('.room-card');
-            if (card) card.classList.toggle('is-selected', button.dataset.roomId === roomSelect?.value);
-        });
-    };
-
-    const markChosenSlot = () => {
-        document.querySelectorAll('[data-slot-room]').forEach((cell) => {
-            const chosen = roomSelect
-                && cell.dataset.slotRoom === roomSelect.value
-                && cell.dataset.slotSession === sessionInput?.value;
-            cell.classList.toggle('is-chosen', Boolean(chosen));
-            cell.querySelector('.slot')?.classList.toggle('chosen', Boolean(chosen));
-            if (chosen) {
-                const status = cell.querySelector('.slot-status');
-                if (status && !status.dataset.original) {
-                    status.dataset.original = status.textContent;
-                    status.textContent = 'Pilihan Anda';
+        const saveDraft = () => {
+            const draft = {};
+            draftFields().forEach((el) => {
+                if (el.type === 'radio' || el.type === 'checkbox') {
+                    if (el.checked) draft[el.name] = el.value;
+                } else {
+                    draft[el.name] = el.value;
                 }
+            });
+            try {
+                sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+            } catch (error) {
+                // Penyimpanan browser tidak tersedia, draft dianggap hilang.
+            }
+        };
+
+        const restoreDraft = () => {
+            let draft = null;
+            try {
+                draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+            } catch (error) {
+                draft = null;
+            }
+            if (!draft || typeof draft !== 'object') return;
+
+            draftFields().forEach((el) => {
+                if (!Object.prototype.hasOwnProperty.call(draft, el.name)) return;
+                if (el.type === 'radio') {
+                    el.checked = !el.disabled && String(draft[el.name]) === el.value;
+                } else if (el.type === 'checkbox') {
+                    el.checked = Boolean(draft[el.name]);
+                } else {
+                    el.value = draft[el.name];
+                }
+            });
+        };
+
+        const clearDraft = () => {
+            try {
+                sessionStorage.removeItem(DRAFT_KEY);
+            } catch (error) {
+                // Abaikan, draft hanya bantu di browser.
+            }
+        };
+
+        const checkedRoom = () => roomInputs.find((input) => input.checked) || null;
+        const visitorType = () => (visitorInputs.some((input) => input.checked && input.value === 'external') ? 'external' : 'internal');
+        const sessionLabel = (sessionId) => (sessions.find((item) => Number(item.id) === Number(sessionId)) || {}).label || '';
+
+        const syncRecap = () => {
+            const chosen = checkedRoom();
+            if (recapRoom) recapRoom.textContent = chosen ? chosen.dataset.roomName : 'Belum dipilih';
+            if (!recapPrice) return;
+
+            const raw = chosen ? (visitorType() === 'external' ? chosen.dataset.priceExternal : chosen.dataset.priceInternal) : '';
+            const price = Number(raw);
+            if (raw === '' || raw === undefined) {
+                recapPrice.textContent = chosen ? 'belum diatur' : '-';
             } else {
+                recapPrice.textContent = Number.isFinite(price) ? currency.format(price) : 'belum diatur';
+            }
+        };
+
+        const markSelectedUnit = () => {
+            const chosen = checkedRoom();
+            roomInputs.forEach((input) => {
+                const row = input.closest('.unit-row') || input.closest('[data-room-card]');
+                if (row) row.classList.toggle('is-selected', input === chosen);
+            });
+        };
+
+        const markChosenSlot = () => {
+            const chosen = checkedRoom();
+            document.querySelectorAll('[data-slot-room]').forEach((cell) => {
+                const picked = Boolean(chosen)
+                    && cell.dataset.slotRoom === chosen.value
+                    && cell.dataset.slotSession === sessionInput.value;
+
+                cell.classList.toggle('is-chosen', picked);
+                cell.querySelector('.slot')?.classList.toggle('chosen', picked);
+
                 const status = cell.querySelector('.slot-status');
-                if (status?.dataset.original) {
+                if (!status) return;
+                if (picked) {
+                    if (!status.dataset.original) status.dataset.original = status.textContent;
+                    status.textContent = 'Pilihan Anda';
+                } else if (status.dataset.original) {
                     status.textContent = status.dataset.original;
                     delete status.dataset.original;
                 }
+            });
+        };
+
+        const applySelection = () => {
+            syncRecap();
+            markSelectedUnit();
+            markChosenSlot();
+        };
+
+        const applyVisitorType = () => {
+            const isInternal = visitorType() === 'internal';
+            document.documentElement.dataset.visitor = isInternal ? 'internal' : 'external';
+
+            if (nipField) nipField.hidden = !isInternal;
+            if (nipInput) {
+                nipInput.required = isInternal;
+                if (!isInternal) nipInput.value = '';
             }
-        });
-    };
-
-    const applySelection = () => {
-        syncRoomRecap();
-        markSelectedCard();
-        markChosenSlot();
-    };
-
-    roomSelect?.addEventListener('change', applySelection);
-    applySelection();
-
-    roomButtons.forEach((button) => {
-        button.addEventListener('click', () => {
-            if (!roomSelect) return;
-
-            roomSelect.value = button.dataset.roomId;
-            roomSelect.dispatchEvent(new Event('change'));
-
-            if (bookingForm) {
-                bookingForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                roomSelect.focus({ preventScroll: true });
+            if (departmentLabel) {
+                departmentLabel.textContent = isInternal ? 'Department / Unit' : 'Instansi / Perusahaan';
             }
-        });
-    });
-
-    document.querySelectorAll('[data-pick-room]').forEach((button) => {
-        button.addEventListener('click', () => {
-            if (!roomSelect || !sessionInput) return;
-
-            roomSelect.value = button.dataset.pickRoom;
-            sessionInput.value = button.dataset.pickSession;
-            if (recapSession) recapSession.textContent = sessionLabel(button.dataset.pickSession);
-            applySelection();
-
-            if (bookingForm) {
-                bookingForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                roomSelect.focus({ preventScroll: true });
+            if (departmentInput) {
+                departmentInput.placeholder = isInternal
+                    ? 'Contoh: Department Teknik Informasi'
+                    : 'Contoh: PT Sintek Energi Nusantara';
             }
-        });
-    });
+            if (recapVisitor) recapVisitor.textContent = isInternal ? 'Internal ITS' : 'Eksternal';
 
-    document.querySelectorAll('[data-schedule-room]').forEach((button) => {
-        button.addEventListener('click', () => {
-            const target = document.querySelector('#jadwal');
-            if (!target) return;
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            target.querySelectorAll('td[data-slot-room]').forEach((cell) => {
-                cell.classList.toggle('is-highlight', cell.dataset.slotRoom === button.dataset.scheduleRoom);
+            syncRecap();
+        };
+
+        const goTo = (params) => {
+            const url = new URL(window.location.href);
+            Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+            window.location.assign(url.toString());
+        };
+
+        bookingForm.addEventListener('input', saveDraft);
+        bookingForm.addEventListener('change', saveDraft);
+        bookingForm.addEventListener('submit', clearDraft);
+        document.querySelectorAll('a.date-chip, a.date-strip-arrow').forEach((link) => {
+            link.addEventListener('click', saveDraft);
+        });
+
+        roomInputs.forEach((input) => input.addEventListener('change', applySelection));
+        visitorInputs.forEach((input) => input.addEventListener('change', applyVisitorType));
+
+        document.querySelectorAll('[data-pick-room]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const radio = roomInputs.find((input) => input.value === button.dataset.pickRoom);
+                if (!radio || radio.disabled) return;
+
+                roomInputs.forEach((input) => { input.checked = input === radio; });
+
+                if (button.dataset.pickSession === sessionInput.value) {
+                    applySelection();
+                    bookingSection?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+
+                sessionInput.value = button.dataset.pickSession;
+                saveDraft();
+                goTo({ session_id: button.dataset.pickSession });
             });
         });
-    });
 
-    document.querySelectorAll('[data-session-pick]').forEach((input) => {
-        input.addEventListener('change', () => {
-            const url = new URL(window.location.href);
-            url.searchParams.set('session_id', input.value);
-            window.location.assign(url.toString());
+        document.querySelectorAll('[data-session-pick]').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (button.classList.contains('is-active')) return;
+                saveDraft();
+                goTo({ session_id: button.dataset.sessionPick });
+            });
         });
-    });
 
-    const visitorInputs = Array.from(document.querySelectorAll('input[name="visitor_type"]'));
-    const nipField = document.querySelector('[data-visitor-only="internal"]');
-    const nipInput = document.querySelector('#nip');
-    const departmentInput = document.querySelector('#department');
-    const departmentLabel = document.querySelector('[data-department-label]');
+        const dateJump = document.querySelector('[data-date-jump]');
+        dateJump?.addEventListener('change', () => {
+            if (!dateJump.value) return;
+            saveDraft();
+            goTo({ date: dateJump.value });
+        });
 
-    const applyVisitorType = () => {
-        const isInternal = !visitorInputs.some((input) => input.checked)
-            || visitorInputs.find((input) => input.checked)?.value !== 'external';
-
-        if (nipField) nipField.hidden = !isInternal;
-        if (nipInput) {
-            nipInput.required = isInternal;
-            if (!isInternal) nipInput.value = '';
-        }
-        if (departmentLabel) {
-            departmentLabel.textContent = isInternal ? 'Department / Unit' : 'Instansi / Perusahaan';
-        }
-        if (departmentInput) {
-            departmentInput.placeholder = isInternal
-                ? 'Contoh: Department Teknik Informasi'
-                : 'Contoh: PT Sintek Energi Nusantara';
-        }
-        if (recapVisitor) recapVisitor.textContent = isInternal ? 'Internal ITS' : 'Eksternal';
-    };
-
-    visitorInputs.forEach((input) => input.addEventListener('change', applyVisitorType));
-    applyVisitorType();
+        restoreDraft();
+        applyVisitorType();
+        applySelection();
+    }
 
     const cartForm = document.querySelector('#order-form');
     if (!cartForm) return;
@@ -373,20 +423,4 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     renderCart();
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-    const adminAccountForm = document.querySelector('[data-admin-create-form]');
-    if (!adminAccountForm) return;
-
-    adminAccountForm.addEventListener('submit', (event) => {
-        const password = adminAccountForm.querySelector('#new_password');
-        const confirm = adminAccountForm.querySelector('#new_password_confirm');
-
-        if (password && confirm && password.value !== confirm.value) {
-            event.preventDefault();
-            confirm.setCustomValidity('Password tidak sama.');
-            confirm.reportValidity();
-        }
-    });
 });

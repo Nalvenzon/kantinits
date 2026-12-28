@@ -91,7 +91,7 @@ foreach ($roomImages as $roomId => [$primary, $secondary]) {
     $imageStatement->execute([$primary, $secondary, $roomId]);
 }
 
-// Harga sewa per sesi — nilai contoh, ubah lewat admin > VIP Room.
+// Harga sewa per sesi — nilai contoh, ubah lewat tabel room_session_prices di phpMyAdmin.
 $prices = [
     1 => [300000, 350000, 350000],
     2 => [100000, 125000, 125000],

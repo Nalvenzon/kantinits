@@ -59,7 +59,7 @@ require __DIR__ . '/app/views/public_header.php';
     </section>
 <?php elseif ($catalog === []): ?>
     <section class="card card-pad section">
-        <div class="empty-state"><strong>Menu belum tersedia</strong>Admin kantin belum menambahkan stand atau menu aktif.</div>
+        <div class="empty-state"><strong>Menu belum tersedia</strong>Belum ada stand atau menu aktif hari ini, silakan coba beberapa saat lagi.</div>
     </section>
 <?php else: ?>
     <?php if ($booking['status'] === 'pending'): ?>

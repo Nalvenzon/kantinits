@@ -1,6 +1,7 @@
 # Kantin Pusat ITS — Booking VIP Room & Pemesanan Menu
 
 Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu stand kantin.
+Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua pengelolaan data lewat database.
 
 ## Kebutuhan
 
@@ -22,37 +23,41 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
    php database/setup.php
    ```
 
-   Perintah ini membuat database `kantinits`, schema, sesi Pagi/Siang/Sore, VIP Room 1-4,
-   dan akun admin. Data stand dan menu sengaja dikosongkan sampai datanya fix; isi lewat
-   halaman Menu di panel admin. Setup bersifat idempotent, jadi aman dijalankan ulang.
+   Perintah ini membuat database `kantinits`, schema, sesi Pagi/Siang/Sore, dan 9 unit VIP
+   (Full/Sub 1/Sub 2 untuk VIP 1-3) lengkap dengan harga per sesi untuk pemesan internal & eksternal.
+   Data stand dan menu sengaja dikosongkan sampai datanya fix; isi lewat tabel `stands` / `menu_items`
+   di phpMyAdmin. Setup bersifat idempotent, jadi aman dijalankan ulang.
 
    **Alternatif tanpa command line:** buka phpMyAdmin > tab SQL > copas seluruh isi
-   `database/setup-full.sql` > Go. Hasilnya sama, termasuk akun admin default
-   (`admin` / `kantinits123` — segera diganti lewat menu Akun Admin).
+   `database/setup-full.sql` > Go. Hasilnya sama, termasuk 9 unit VIP dan harga placeholder.
 
-3. Buka `http://localhost/kantinits` untuk halaman publik, atau buat virtual host
-   `kantinits.test` lewat menu Laragon >www > Add (Alias/Vhost) agar sesuai dengan pengembangan utama.
+3. Buka `http://localhost/kantinits` untuk halaman booking, atau buat virtual host
+   `kantinits.test` lewat menu Laragon > www > Add (Alias/Vhost) agar sesuai dengan pengembangan utama.
    Keduanya sama-sama didukung: link, CSS, dan redirect otomatis menyesuaikan diri apakah app
    dijalankan dari subfolder atau dari document root.
 
-4. Kalau database-nya dibuat dari versi repo lama, jalankan migrasi ini (aman dijalankan ulang):
+4. Kalau database-nya dibuat dari versi repo lama, jalankan migrasi ini berurutan (aman dijalankan ulang):
 
    ```bash
    php database/migrate-booking-biodata.php
    php database/migrate-kantin-revisi.php
    php database/migrate-rooms-gallery-price.php
+   php database/migrate-vip-units-pricing.php
    ```
 
-   `migrate-kantin-revisi.php` menambahkan kolom `visitor_type`, `activity_title`, dan `pic_phone`
-   di tabel `bookings`, kolom `stock` di `menu_items`, serta kolom `requested_quantity`,
-   `replaces_item`, dan `substitute_note` di `order_items`.
+   - `migrate-kantin-revisi.php` menambahkan kolom `visitor_type`, `activity_title`, dan `pic_phone`
+     di tabel `bookings`, kolom `stock` di `menu_items`, serta kolom `requested_quantity`,
+     `replaces_item`, dan `substitute_note` di `order_items`.
+   - `migrate-rooms-gallery-price.php` menambahkan kolom `image`/`image_2` di tabel `rooms` dan
+     membuat tabel `room_session_prices`.
+   - `migrate-vip-units-pricing.php` menambahkan kolom `vip_group`, `unit_type`, dan `facilities`
+     di tabel `rooms`, menambah kolom `visitor_type` di `room_session_prices` (primary key jadi
+     `room_id + session_id + visitor_type`), lalu membuat/memperbarui 9 unit VIP beserta harganya.
+     Room lama (`VIP Room 1-3`) dipertahankan id-nya dan diganti namanya jadi `VIP 1 Full` dst,
+     sehingga booking lama tidak kehilangan room.
 
-   `migrate-rooms-gallery-price.php` menambahkan kolom `image`/`image_2` di tabel `rooms`,
-   membuat tabel `room_session_prices` (harga sewa room per sesi, bisa beda tiap sesi),
-   melengkapi jam sesi (Pagi 08–12, Siang 12–15, Sore 15–18), mengaktifkan VIP Room 1–3
-   beserta foto dan harga sewa contoh, dan menonaktifkan VIP Room 4/5. Foto room tersimpan
-   di `assets/images/rooms/`; path foto dan harga bisa diubah lewat panel admin
-   (VIP Room > Edit).
+   Definisi unit & harga ada satu tempat di `database/vip-units.php` (`vip_unit_definitions()` dan
+   `vip_price_definitions()`), dipakai bersama oleh `setup.php` dan migrasi di atas.
 
    Seeder preset stand/menu (`database/seed-demo-stands.php`) masih ada tapi array
    `demo_stand_data()` sedang kosong. Kalau daftar stand dan menu sudah fix, isi array itu
@@ -62,50 +67,62 @@ Aplikasi PHP native + MySQL untuk reservasi VIP Room (RPL) dan pemesanan menu st
    php database/seed-demo-stands.php
    ```
 
-5. Login admin di `http://localhost/kantinits/admin/login.php`
-   (atau `http://kantinits.test/admin/login.php` kalau pakai vhost) memakai username dan
-   password yang dicetak saat setup. Password tidak tersimpan di repo.
-
 ## Alur Booking & Pemesanan
 
-1. **Pilih tanggal & sesi.** Halaman utama menampilkan strip tanggal 7 hari (navigasi minggu
-   sebelumnya/berikutnya + date picker), pilihan sesi Pagi/Siang/Sore lengkap dengan jamnya,
-   preview foto tiap VIP Room, harga sewa per sesi, serta tombol **Lihat Jadwal** dan
-   **Pilih Room**. Tabel **Jadwal & Harga Sewa** menampilkan grid sesi × room beserta status
-   (Kosong / Menunggu Konfirmasi / Sudah Dibooking) dan harga; klik **Pilih** pada slot
-   langsung mengisi form booking.
-2. **Form booking VIP Room.** Pemesan memilih **Jenis Pemesan** (card besar di bagian atas form):
+1. **Form booking paling atas.** Isian dimulai dari **Jenis Pemesanan** (paling atas), lanjut
+   Data Pemesan, Kegiatan, baru memilih tanggal/sesi/unit VIP — semuanya di satu form.
    - **Internal ITS** (warga ITS) — NIP wajib diisi.
    - **Eksternal** (umum/instansi) — NIP tidak dipakai, field NIP otomatis disembunyikan.
-   Field lain: **Judul Kegiatan** (wajib), **No. PIC** (kalau dikosongkan otomatis sama dengan No. Telepon),
-   nama, unit/instansi, email, detail kegiatan (opsional), dan catatan. Ringkasan di samping
-   form menampilkan sesi, room, harga sewa, dan jenis pemesan secara langsung.
-3. **Langsung diarahkan ke stand.** Setelah form dikirim, customer tidak lagi disuruh "cek booking" —
-   halaman nextnya adalah daftar stand + menu untuk jadwal tersebut (`order-menu.php?code=...`).
-   Pesanan yang dibuat saat booking masih `pending` tetap tersimpan dan baru diproses dapur
-   setelah admin menyetujui booking (monitor dapur menampilkan status booking tiap pesanan).
-4. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat panel admin (Menu > Edit > Stok).
+   Field lain: **Judul Kegiatan** (wajib), **No. PIC** (kalau dikosongkan otomatis sama dengan
+   No. Telepon), nama, unit/instansi, email, detail kegiatan (opsional), dan catatan.
+   Ringkasan di samping form menampilkan tanggal, sesi, unit VIP, harga sewa, dan jenis pemesan.
+2. **Tanggal & sesi tidak menghapus isian.** Saat pindah tanggal atau ganti sesi, isian form
+   disimpan di `sessionStorage` browser lalu dipulihkan lagi setelah halaman muat, jadi user
+   tidak perlu mengetik ulang.
+3. **Unit VIP berdiri bebas.** Tiap VIP punya 3 unit yang bisa dipesan terpisah:
+
+   | Unit | Fasilitas | Kapasitas |
+   | --- | --- | --- |
+   | VIP 1 Full | TV 50 inch & speaker aktif | bebas (diisi di `rooms.capacity`) |
+   | VIP 1 Sub 1 | tanpa fasilitas | 4 seat |
+   | VIP 1 Sub 2 | tanpa fasilitas | 6 seat |
+   | VIP 2 Full | proyektor & speaker | bebas |
+   | VIP 2 Sub 1 / Sub 2 | tanpa fasilitas | bebas |
+   | VIP 3 Full | proyektor & speaker aktif | bebas |
+   | VIP 3 Sub 1 / Sub 2 | tanpa fasilitas | bebas |
+
+   Setiap grup VIP menampilkan 2 foto room (`rooms.image` + `rooms.image_2`) dan harga internal
+   & eksternal. Harga yang tampil ikut jenis pemesanan yang dipilih; angka aktualnya tetap bisa
+   diubah lewat tabel `room_session_prices`.
+4. **Booking langsung disetujui.** Tidak ada lagi tahap persetujuan, jadi status booking langsung
+   `approved` begitu form dikirim dan customer diteruskan ke `order-menu.php?code=...` untuk
+   memilih stand dan menu.
+5. **Kontak admin hanya pada hari-H.** Di halaman struk booking (`success.php`) dan `check-booking.php`
+   ada tombol **Hubungi Admin via WhatsApp** yang terkunci sampai tanggal booking tiba. Pada hari-H
+   tombolnya aktif dan pesannya otomatis berisi kode booking, nama pemesan, unit, tanggal, dan sesi.
+   Kalau `ADMIN_WHATSAPP` kosong, tombolnya tidak muncul dan pengunjung diarahkan menghubungi langsung.
+6. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat kolom `menu_items.stock`.
    Sisa stok dihitung per tanggal booking: `stok - porsi yang sudah dipesan pada tanggal itu`
-   (pesanan dibatalkan tidak dihitung). Kalau customer memesan 10 soto padahal sisa 5, pesanan tetap diproses:
-   5 porsi sesuai menu asal, 5 porsi diganti menu lain yang dipilih customer di keranjang.
-   Kalau customer tidak memilih pengganti, baris itu ditandai "menunggu pengganti dari dapur"
-   dan muncul sebagai badge **Stok Kurang** di monitor dapur serta di detail booking admin.
+   (pesanan dibatalkan tidak dihitung). Kalau customer memesan 10 soto padahal sisa 5, pesanan tetap
+   diproses: 5 porsi sesuai menu asal, 5 porsi diganti menu lain yang dipilih customer di keranjang.
+   Kalau customer tidak memilih pengganti, barisnya ditandai "menunggu pengganti dari dapur"
+   (`order_items.substitute_note`) dan muncul sebagai badge **Sebagian Diganti** di cek booking.
 
-## Akun Admin
+## Kelola Data (tanpa panel admin)
 
-- Tambah/ubah/hapus akun lewat halaman **Akun Admin** di panel (`admin/accounts.php`) setelah login.
-- Lewat command line:
+Semua perubahan data dilakukan lewat phpMyAdmin / SQL:
 
-  ```bash
-  php database/admin-account.php list
-  php database/admin-account.php create staff_kantin passwordMinimal8 "Nama Staff"
-  php database/admin-account.php passwd staff_kantin passwordBaru
-  ```
+| Kebutuhan | Tabel / kolom |
+| --- | --- |
+| Harga sewa per sesi & jenis pemesan | `room_session_prices (room_id, session_id, visitor_type, price)` |
+| Fasilitas, kapasitas, foto unit VIP | `rooms (facilities, capacity, image, image_2, vip_group, unit_type, active)` |
+| Jam sesi Pagi/Siang/Sore | `sessions (name, start_time, end_time, sort_order, active)` |
+| Stand & menu | `stands`, `menu_items (name, description, price, stock, active, stand_id)` |
+| Status pesanan dapur | `orders.status` → `pending` / `cooking` / `ready` / `completed` / `cancelled` |
+| Batalkan booking & lepas slot | `bookings.status = 'cancelled'` lalu `UPDATE room_slots SET booking_id = NULL WHERE booking_id = ?` |
 
-- Jangan mengisi kolom `password_hash` manual dengan password polos lewat database. Kalau terlanjur,
-  login tetap bisa memakai password polos tersebut dan otomatis langsung dikonversi jadi hash bcrypt
-  setelah berhasil masuk.
-- Password minimal 8 karakter, username 3-50 karakter (`huruf/angka/._-`).
+Tabel `admins` lama dibiarkan ada di database yang sudah terlanjur dibuat (tidak dipakai aplikasi);
+boleh di-`DROP TABLE admins` kalau mau dibersihkan.
 
 ## Konfigurasi
 
@@ -122,8 +139,7 @@ salin `.env.example` menjadi `.env` di root project (file `.env` sudah di-gitign
 | `DB_NAME` | `kantinits` | Nama database |
 | `DB_USER` | `root` | User MySQL |
 | `DB_PASSWORD` | *(kosong)* | Password MySQL |
-| `ADMIN_USERNAME` | `admin` | Username admin saat setup pertama |
-| `ADMIN_PASSWORD` | *(random)* | Password admin saat setup pertama |
+| `ADMIN_WHATSAPP` | *(kosong)* | Nomor WA admin untuk tombol hari-H, format `628...` tanpa `+`/spasi |
 
 Environment variable yang sudah diset di sistem (misalnya lewat menu Laragon > Environment) lebih didahulukan
  daripada isi `.env`.
@@ -131,16 +147,19 @@ Environment variable yang sudah diset di sistem (misalnya lewat menu Laragon > E
 ## Struktur
 
 ```
-index.php            Halaman utama: tanggal & sesi, preview foto room, jadwal + harga sewa, form booking (internal/eksternal, judul kegiatan, No. PIC)
-check-booking.php    Cek status booking via kode
-success.php          Struk booking setelah form dikirim
-order-menu.php       Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang
-process-booking.php  Pengolah form booking, lalu redirect ke order-menu.php
-process-order.php    Pengolah keranjang pesanan (termasuk `substitutes_json`)
-admin/               Dashboard, bookings, rooms (foto + harga per sesi), sessions, menu, kitchen, accounts, export
-app/                 Bootstrap, config, env, helpers, auth, booking, order, admin
-database/            schema.sql, setup-full.sql, setup.php, migrate-booking-biodata.php, migrate-kantin-revisi.php, migrate-rooms-gallery-price.php, seed-demo-stands.php, admin-account.php
-assets/              CSS, JS, dan foto room (assets/images/rooms/)
+index.php               Form booking (jenis pemesan, data pemesan, kegiatan) + tanggal/sesi/unit VIP + jadwal & harga
+check-booking.php       Cek status booking via kode + kontak admin hari-H
+success.php             Struk booking setelah form dikirim + tombol WA hari-H
+order-menu.php          Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang
+order-success.php       Struk pesanan
+process-booking.php     Pengolah form booking (status langsung approved), redirect ke order-menu.php
+process-order.php       Pengolah keranjang pesanan (termasuk `substitutes_json`)
+app/                    Bootstrap, config, env, helpers, database, booking, order
+app/views/              Header/footer publik, flash, dan blok kontak WA admin
+database/               schema.sql, setup-full.sql, setup.php, vip-units.php,
+                        migrate-booking-biodata.php, migrate-kantin-revisi.php,
+                        migrate-rooms-gallery-price.php, migrate-vip-units-pricing.php, seed-demo-stands.php
+assets/                 CSS, JS, dan foto room (assets/images/rooms/)
 ```
 
 ## Catatan
@@ -149,4 +168,5 @@ assets/              CSS, JS, dan foto room (assets/images/rooms/)
 - `.env` dipakai bila ada; kalau tidak ada, default lokal di `app/config.php` yang jalan.
 - Kalau muncul `Unknown database 'kantinits'`, berarti langkah `php database/setup.php`
   belum dijalankan di mesin tersebut.
-- Kalau muncul `Unknown column ...`, jalankan migrasi di langkah 4.
+- Kalau muncul `Unknown column ...` atau `Table 'kantinits.room_session_prices' doesn't exist`,
+  jalankan migrasi di langkah 4.

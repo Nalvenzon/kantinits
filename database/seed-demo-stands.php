@@ -12,7 +12,7 @@ require_once __DIR__ . '/../app/helpers.php';
 require_once __DIR__ . '/../app/env.php';
 require_once __DIR__ . '/../app/database.php';
 
-// Data stand dan menu belum diputuskan. Isi array di bawah lewat panel admin
+// Data stand dan menu belum diputuskan. Isi array di bawah langsung lewat tabel
 // atau kembalikan preset di sini kalau datanya sudah fix.
 // Bentuk: 'Nama Stand' => ['category' => 'Makanan', 'items' => [['Nama Menu', 'Deskripsi', 15000], ...]]
 function demo_stand_data(): array

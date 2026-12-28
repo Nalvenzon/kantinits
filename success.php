@@ -88,10 +88,12 @@ require __DIR__ . '/app/views/public_header.php';
             <?php endif; ?>
         </div>
 
-        <div class="alert alert-info" style="margin-top: 22px">
-            Simpan kode booking ini. Kamu bisa langsung memilih stand dan menu — pesanan tetap tercatat
-            dan baru diproses dapur setelah admin menyetujui booking.
+        <div class="alert alert-success" style="margin-top: 22px">
+            Booking <?= e($booking['code']) ?> sudah tercatat dan langsung berstatus disetujui. Simpan kode ini,
+            lalu pilih stand dan menu — pesananmu masuk ke daftar kantin.
         </div>
+
+        <?php require __DIR__ . '/app/views/wa-contact.php'; ?>
 
         <div class="form-actions">
             <a class="button button-secondary" href="<?= e(url('check-booking.php?code=' . urlencode($booking['code']))) ?>">Cek Status Booking</a>
