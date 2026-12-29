@@ -104,8 +104,16 @@ $priceStatement = $pdo->prepare('
     VALUES (?, ?, ?)
     ON DUPLICATE KEY UPDATE price = VALUES(price)
 ');
+$roomExists = $pdo->prepare('SELECT 1 FROM rooms WHERE id = ?');
 
 foreach ($prices as $roomId => $sessionPrices) {
+    // Room lama bisa saja sudah dihapus; harga resmi tetap dibentuk ulang oleh
+    // migrate-vip-units-pricing.php lewat database/vip-units.php.
+    $roomExists->execute([$roomId]);
+    if ($roomExists->fetchColumn() === false) {
+        continue;
+    }
+
     foreach ($sessions as $index => $session) {
         if (!isset($sessionPrices[$index])) {
             continue;

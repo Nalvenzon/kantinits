@@ -104,8 +104,10 @@ function vip_unit_definitions(): array
 }
 
 /**
- * Angka placeholder: [Pagi, Siang, Sore] per jenis pemesan.
- * Ganti lewat SQL (tabel room_session_prices) sesuai harga resmi.
+ * Harga per sesi [Pagi, Siang, Sore] per jenis pemesan — angka yang dipakai di database
+ * utama. Ubah di sini kalau harga resmi berubah, lalu jalankan `php database/setup.php`
+ * (setup dan migrasi memakai file ini sebagai satu-satunya sumber), atau lewat SQL:
+ * UPDATE room_session_prices SET price = ? WHERE room_id = ? AND session_id = ? AND visitor_type = ?
  */
 function vip_price_definitions(): array
 {

@@ -5,12 +5,14 @@
 --   2. Copas seluruh isi file ini ke kotak SQL > klik Go / Kirim.
 --   3. Buka http://localhost/kantinits dan langsung isi form booking.
 -- Catatan:
---   - Aman dijalankan berulang (IF NOT EXISTS / INSERT IGNORE).
---   - Unit VIP (Full / Sub 1 / Sub 2) dan harga per sesi sudah termasuk di bawah;
---     angkanya masih placeholder, ubah lewat tabel room_session_prices.
---   - Kalau database kantinits sudah ada dari versi lama dan kolomnya beda,
---     drop database-nya dulu di phpMyAdmin (data booking ikut terhapus),
---     atau jalankan php database/migrate-vip-units-pricing.php.
+--   - Aman dijalankan berulang (IF NOT EXISTS + upsert), tidak menghapus data booking,
+--     pesanan, atau slot room yang sudah ada.
+--   - Unit VIP (Full / Sub 1 / Sub 2), harga per sesi, serta daftar stand & menu di bawah
+--     sama persis dengan database pengembangan. Harga tetap bisa diubah lewat tabel
+--     room_session_prices, stok/sold_out lewat tabel menu_items.
+--   - Versi command line (hasilnya identik): php database/setup.php
+--   - Kalau database kantinits sudah ada dari versi lama dan kolomnya beda, file ini hanya
+--     menambah tabel yang belum ada; kolom lama dilengkapi lewat php database/setup.php.
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS kantinits CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -148,7 +150,7 @@ CREATE TABLE IF NOT EXISTS order_items (
 -- ---------------------------------------------------------------------------
 -- Data awal: unit VIP (Full / Sub 1 / Sub 2) dan sesi
 -- ---------------------------------------------------------------------------
-INSERT IGNORE INTO rooms (name, vip_group, unit_type, capacity, facilities, image, image_2, active) VALUES
+INSERT INTO rooms (name, vip_group, unit_type, capacity, facilities, image, image_2, active) VALUES
     ('VIP 1 Full', 'VIP 1', 'full', NULL, 'TV 50 inch & speaker aktif', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
     ('VIP 1 Sub 1', 'VIP 1', 'sub1', 4, 'Tanpa fasilitas', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
     ('VIP 1 Sub 2', 'VIP 1', 'sub2', 6, 'Tanpa fasilitas', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
@@ -157,86 +159,153 @@ INSERT IGNORE INTO rooms (name, vip_group, unit_type, capacity, facilities, imag
     ('VIP 2 Sub 2', 'VIP 2', 'sub2', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
     ('VIP 3 Full', 'VIP 3', 'full', NULL, 'Proyektor & speaker aktif', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
     ('VIP 3 Sub 1', 'VIP 3', 'sub1', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
-    ('VIP 3 Sub 2', 'VIP 3', 'sub2', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1);
+    ('VIP 3 Sub 2', 'VIP 3', 'sub2', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1)
+ON DUPLICATE KEY UPDATE
+    vip_group = VALUES(vip_group),
+    unit_type = VALUES(unit_type),
+    capacity = VALUES(capacity),
+    facilities = VALUES(facilities),
+    image = VALUES(image),
+    image_2 = VALUES(image_2),
+    active = VALUES(active);
 
 INSERT IGNORE INTO sessions (name, start_time, end_time, sort_order) VALUES
     ('Pagi', '08:00', '12:00', 1),
     ('Siang', '12:00', '15:00', 2),
     ('Sore', '15:00', '18:00', 3);
 
--- Harga sewa per sesi per jenis pemesan. ANGKA MASIH CONTOH —
--- sesuaikan lewat tabel room_session_prices di phpMyAdmin.
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+-- Harga sewa per sesi per jenis pemesan (Pagi/Siang/Sore), sumber angkanya sama dengan
+-- database/vip-units.php. Ubah harga: UPDATE room_session_prices SET price = ? WHERE ...
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 300000 WHEN 2 THEN 350000 ELSE 350000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Full';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 450000 WHEN 2 THEN 525000 ELSE 525000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Full';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 125000 WHEN 2 THEN 150000 ELSE 150000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 1';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 200000 WHEN 2 THEN 225000 ELSE 225000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 1';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 175000 WHEN 2 THEN 200000 ELSE 200000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 2';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 250000 WHEN 2 THEN 300000 ELSE 300000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 2';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Full';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 190000 ELSE 190000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Full';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 50000 WHEN 2 THEN 65000 ELSE 65000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 1';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 75000 WHEN 2 THEN 100000 ELSE 100000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 1';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 65000 WHEN 2 THEN 85000 ELSE 85000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 2';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 2';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 200000 ELSE 200000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Full';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 225000 WHEN 2 THEN 300000 ELSE 300000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Full';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 75000 WHEN 2 THEN 100000 ELSE 100000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 1';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 115000 WHEN 2 THEN 150000 ELSE 150000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 1';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 2';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
-INSERT IGNORE INTO room_session_prices (room_id, session_id, visitor_type, price)
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
 SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 190000 ELSE 190000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 2';
+FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
--- Stand dan menu diisi lewat tabel stands / menu_items di phpMyAdmin.
+-- ---------------------------------------------------------------------------
+-- Stand dan menu (daftar sama dengan database pengembangan).
+-- Stok/sold_out tidak ditimpa: isi lewat tabel menu_items.
+-- ---------------------------------------------------------------------------
+INSERT INTO stands (name, category) VALUES
+    ('Bentok', 'Makanan'),
+    ('Lumpia Semarang Om Dewo', 'Makanan'),
+    ('Sambel Mbok Noermah', 'Makanan'),
+    ('Depot Es Teh Indonesia', 'Minuman'),
+    ('Bu Fatmah Nasi Rames', 'Makanan'),
+    ('Cendol Dawet Pak Sasawi', 'Minuman')
+ON DUPLICATE KEY UPDATE category = VALUES(category);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Jasuke Moza Large', 'Jasuke moza dengan topping melimpah', 14000
+FROM stands WHERE name = 'Bentok' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Nasi Ayam Regular', 'Paket nasi ayam goreng khas Bentok', 14000
+FROM stands WHERE name = 'Bentok' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Lumpia Original', 'Lumpia Semarang dengan saus khas', 12000
+FROM stands WHERE name = 'Lumpia Semarang Om Dewo' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Lumpia Besar', 'Portion besar untuk sharing', 20000
+FROM stands WHERE name = 'Lumpia Semarang Om Dewo' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Sambal Original', 'Sambal botol untuk pendamping makanan', 10000
+FROM stands WHERE name = 'Sambel Mbok Noermah' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Nasi Pecel Komplit', 'Nasi pecel dengan rempeyek', 13000
+FROM stands WHERE name = 'Sambel Mbok Noermah' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Es Teh Original', 'Teh manis dingin ukuran reguler', 8000
+FROM stands WHERE name = 'Depot Es Teh Indonesia' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Lemon Tea', 'Teh dengan perasan lemon segar', 10000
+FROM stands WHERE name = 'Depot Es Teh Indonesia' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Nasi Rames Ayam Bakar', 'Nasi, ayam bakar, sayur, dan lalapan', 15000
+FROM stands WHERE name = 'Bu Fatmah Nasi Rames' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Nasi Rames Bandeng', 'Nasi dengan bandeng bakar khas Bu Fatmah', 18000
+FROM stands WHERE name = 'Bu Fatmah Nasi Rames' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Cendol Dawet', 'Cendol, santan, dan gula aren', 9000
+FROM stands WHERE name = 'Cendol Dawet Pak Sasawi' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
+
+INSERT INTO menu_items (stand_id, name, description, price)
+SELECT id, 'Es Gempol Pleret', 'Minuman tradisional dengan potongan gempol', 10000
+FROM stands WHERE name = 'Cendol Dawet Pak Sasawi' ON DUPLICATE KEY UPDATE description = VALUES(description), price = VALUES(price);
 

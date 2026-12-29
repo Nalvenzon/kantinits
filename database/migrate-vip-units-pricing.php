@@ -89,7 +89,12 @@ echo $changes === []
     : "Kolom baru ditambahkan: " . implode(', ', $changes) . ".\n";
 
 echo "Unit VIP: {$summary['rooms']} unit (Full/Sub 1/Sub 2 untuk VIP 1-3), harga: {$summary['prices']} entri.\n";
-echo "Angka harga masih placeholder — sesuaikan lewat tabel room_session_prices di phpMyAdmin.\n";
+echo "Angka harga diambil dari database/vip-units.php; ubah di sana atau lewat tabel room_session_prices.\n";
+
+// Rincian 54 baris harga hanya dicetak kalau diminta supaya `php database/setup.php` tetap enak dibaca.
+if (!in_array('--prices', $argv, true)) {
+    exit(0);
+}
 
 $rows = $pdo->query("
     SELECT r.name AS room, s.name AS session, p.visitor_type, p.price

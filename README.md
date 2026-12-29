@@ -17,34 +17,50 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    cd C:\laragon\www\kantinits
    ```
 
-2. Pastikan MySQL berjalan (Laragon > Start All), lalu jalankan setup database:
+2. Pastikan MySQL berjalan (Laragon > Start All), lalu jalankan **satu perintah ini saja**:
 
    ```bash
    php database/setup.php
    ```
 
-   Perintah ini membuat database `kantinits`, schema, sesi Pagi/Siang/Sore, dan 9 unit VIP
-   (Full/Sub 1/Sub 2 untuk VIP 1-3) lengkap dengan harga per sesi untuk pemesan internal & eksternal.
-   Data stand dan menu sengaja dikosongkan sampai datanya fix; isi lewat tabel `stands` / `menu_items`
-   di phpMyAdmin. Setup bersifat idempotent, jadi aman dijalankan ulang.
+   Perintah itu menangani semua kondisi database, jadi hasilnya sama di setiap mesin:
+
+   - database belum ada → dibuat otomatis lalu schema dijalankan;
+   - database lama → kolom/tabel yang ketinggalan dilengkapi lewat file migrasi
+     (`migrate-booking-biodata.php`, `migrate-kantin-revisi.php`, `migrate-rooms-gallery-price.php`,
+     `migrate-vip-units-pricing.php` dipanggil otomatis berurutan);
+   - data referensi disamakan: sesi Pagi/Siang/Sore, 9 unit VIP (Full/Sub 1/Sub 2 untuk VIP 1-3)
+     beserta harga internal & eksternal per sesi, lalu 6 stand + 12 menu kantin.
+
+   Tabel `bookings`, `orders`, `order_items`, dan `room_slots` tidak pernah diubah atau dihapus,
+   jadi `php database/setup.php` aman dijalankan berulang — termasuk setiap habis `git pull`.
+   Sumber data referensinya: `database/vip-units.php` (unit + harga) dan `stand_menu_data()`
+   di `database/seed-stands.php` (stand + menu).
 
    **Alternatif tanpa command line:** buka phpMyAdmin > tab SQL > copas seluruh isi
-   `database/setup-full.sql` > Go. Hasilnya sama, termasuk 9 unit VIP dan harga placeholder.
+   `database/setup-full.sql` > Go. Data referensinya identik (unit VIP, harga, stand, menu) dan
+   juga aman di-paste ulang; hanya saja file SQL tidak menambahkan kolom yang hilang di database
+   versi lama — untuk kasus itu pakai `php database/setup.php`.
 
 3. Buka `http://localhost/kantinits` untuk halaman booking, atau buat virtual host
    `kantinits.test` lewat menu Laragon > www > Add (Alias/Vhost) agar sesuai dengan pengembangan utama.
    Keduanya sama-sama didukung: link, CSS, dan redirect otomatis menyesuaikan diri apakah app
    dijalankan dari subfolder atau dari document root.
 
-4. Kalau database-nya dibuat dari versi repo lama, jalankan migrasi ini berurutan (aman dijalankan ulang):
+4. Opsional — jalankan migrasi tertentu saja kalau ada error spesifik (semuanya sudah dijalankan
+   oleh langkah 2 dan masing-masing idempotent):
 
    ```bash
    php database/migrate-booking-biodata.php
    php database/migrate-kantin-revisi.php
    php database/migrate-rooms-gallery-price.php
    php database/migrate-vip-units-pricing.php
+   php database/migrate-vip-units-pricing.php --prices   # cetak daftar 54 harga
+   php database/seed-stands.php                          # tanam ulang preset stand/menu
    ```
 
+   - `migrate-booking-biodata.php` menambahkan `department` (dari kolom lama `organization`),
+     `nip`, `email`, dan `purpose` di tabel `bookings`.
    - `migrate-kantin-revisi.php` menambahkan kolom `visitor_type`, `activity_title`, dan `pic_phone`
      di tabel `bookings`, kolom `stock` di `menu_items`, serta kolom `requested_quantity`,
      `replaces_item`, dan `substitute_note` di `order_items`.
@@ -56,16 +72,8 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
      Room lama (`VIP Room 1-3`) dipertahankan id-nya dan diganti namanya jadi `VIP 1 Full` dst,
      sehingga booking lama tidak kehilangan room.
 
-   Definisi unit & harga ada satu tempat di `database/vip-units.php` (`vip_unit_definitions()` dan
-   `vip_price_definitions()`), dipakai bersama oleh `setup.php` dan migrasi di atas.
-
-   Seeder preset stand/menu (`database/seed-demo-stands.php`) masih ada tapi array
-   `demo_stand_data()` sedang kosong. Kalau daftar stand dan menu sudah fix, isi array itu
-   lalu jalankan:
-
-   ```bash
-   php database/seed-demo-stands.php
-   ```
+   Seeder stand/menu hanya menimpa `category`, `description`, dan `price`; kolom `stock`,
+   `active`, dan `sold_out` dibiarkan supaya status operasional tiap mesin tidak hilang.
 
 ## Alur Booking & Pemesanan
 
@@ -167,9 +175,10 @@ process-order.php       Pengolah keranjang pesanan (termasuk `substitutes_json`)
 app/                    Bootstrap, config, env, helpers, database, booking, order
 app/views/              Header/footer publik, flash, blok pemilih jadwal/unit (booking-picker.php),
                         tabel jadwal (booking-jadwal.php), dan blok kontak WA admin
-database/               schema.sql, setup-full.sql, setup.php, vip-units.php,
+database/               schema.sql, setup-full.sql, setup.php (satu perintah untuk semua),
+                        vip-units.php (unit + harga), seed-stands.php (stand + menu),
                         migrate-booking-biodata.php, migrate-kantin-revisi.php,
-                        migrate-rooms-gallery-price.php, migrate-vip-units-pricing.php, seed-demo-stands.php
+                        migrate-rooms-gallery-price.php, migrate-vip-units-pricing.php
 assets/                 CSS, JS, dan foto room (assets/images/rooms/)
 ```
 
@@ -180,4 +189,10 @@ assets/                 CSS, JS, dan foto room (assets/images/rooms/)
 - Kalau muncul `Unknown database 'kantinits'`, berarti langkah `php database/setup.php`
   belum dijalankan di mesin tersebut.
 - Kalau muncul `Unknown column ...` atau `Table 'kantinits.room_session_prices' doesn't exist`,
-  jalankan migrasi di langkah 4.
+  jalankan `php database/setup.php` — migrasi yang kurang otomatis dijalankan di dalam perintah itu.
+- Habis `git pull`, buka aplikasi lalu **hard reload sekali** (Ctrl+F9 / Ctrl+Shift+R). CSS dan JS
+  di-cache 7 hari; `asset()` menempelkan `?v=<mtime>` sehingga browser otomatis menarik versi baru,
+  tapi halaman PHP-nya dikirim dengan `Cache-Control: no-cache` lewat `.htaccess`.
+- Unit VIP, harga, stand, dan menu diambil dari repo (`database/vip-units.php` dan
+  `database/seed-stands.php`). Kalau data di salah satu mesin diubah lewat phpMyAdmin dan tidak
+  diubah di repo, `php database/setup.php` berikutnya akan mengembalikan ke angka preset.
