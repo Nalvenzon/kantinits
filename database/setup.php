@@ -132,6 +132,32 @@ if ($pending !== []) {
     }
 }
 
+// Aksi ON DELETE disamakan supaya hapus booking/pesanan dari phpMyAdmin tidak error #1451.
+$expectedRules = [
+    'fk_slots_booking' => 'SET NULL',
+    'fk_orders_booking' => 'CASCADE',
+    'fk_order_items_order' => 'CASCADE',
+    'fk_menu_stand' => 'CASCADE',
+];
+
+$ruleCheck = $pdo->prepare('
+    SELECT DELETE_RULE FROM information_schema.referential_constraints
+    WHERE constraint_schema = DATABASE() AND constraint_name = ?
+');
+$staleRules = [];
+foreach ($expectedRules as $name => $rule) {
+    $ruleCheck->execute([$name]);
+    $current = $ruleCheck->fetchColumn();
+    if ($current === false || strtoupper((string) $current) !== $rule) {
+        $staleRules[] = $name;
+    }
+}
+
+if ($staleRules !== []) {
+    echo "Menyesuaikan foreign key: " . implode(', ', $staleRules) . ".\n";
+    $runStep('migrate-fk-ondelete.php');
+}
+
 $stillMissing = $missingColumns();
 if ($stillMissing !== []) {
     fwrite(STDERR, 'Kolom berikut masih belum ada: ' . implode(', ', $stillMissing) . ".\n");

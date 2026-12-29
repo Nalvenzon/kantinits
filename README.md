@@ -17,10 +17,18 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    cd C:\laragon\www\kantinits
    ```
 
-2. Pastikan MySQL berjalan (Laragon > Start All), lalu jalankan **satu perintah ini saja**:
+2. Buka terminal dari folder project (Laragon > Terminal, atau `cd C:\laragon\www\kantinits`),
+   pastikan MySQL berjalan (Laragon > Start All), lalu jalankan **satu perintah ini saja**:
 
    ```bash
    php database/setup.php
+   ```
+
+   Nggak mau repot `cd`? Jalankan dengan path absolut, hasilnya sama (ganti folder `php-8.3.30-...`
+   sesuai versi PHP di mesinmu, cek di `C:\laragon\bin\php\`):
+
+   ```bash
+   "C:\laragon\bin\php\php-8.3.30-Win32-vs16-x64\php.exe" "C:\laragon\www\kantinits\database\setup.php"
    ```
 
    Perintah itu menangani semua kondisi database, jadi hasilnya sama di setiap mesin:
@@ -188,6 +196,11 @@ assets/                 CSS, JS, dan foto room (assets/images/rooms/)
 - `.env` dipakai bila ada; kalau tidak ada, default lokal di `app/config.php` yang jalan.
 - Kalau muncul `Unknown database 'kantinits'`, berarti langkah `php database/setup.php`
   belum dijalankan di mesin tersebut.
+- Kalau muncul `Could not open input file: database/setup.php`, perintahnya dijalankan dari luar
+  folder project. `cd` dulu ke `C:\laragon\www\kantinits` (cek nama foldernya juga — hasil clone kadang
+  `kantinits-main` atau ada folder bersarang), atau pakai path absolut seperti di langkah 2.
+- Kalau muncul `'php' is not recognized` / `php: command not found`, pakai terminal bawaan Laragon
+  (menu **Laragon > Terminal**) atau panggil `php.exe` dengan path lengkap dari `C:\laragon\bin\php\`.
 - Kalau muncul `Unknown column ...` atau `Table 'kantinits.room_session_prices' doesn't exist`,
   jalankan `php database/setup.php` — migrasi yang kurang otomatis dijalankan di dalam perintah itu.
 - Habis `git pull`, buka aplikasi lalu **hard reload sekali** (Ctrl+F9 / Ctrl+Shift+R). CSS dan JS
