@@ -72,12 +72,18 @@ function app_base_path(): string
 function asset(string $path): string
 {
     $path = ltrim($path, '/');
+    $relative = str_starts_with($path, 'assets/') ? $path : 'assets/' . $path;
+    $url = url($relative);
 
-    if (str_starts_with($path, 'assets/')) {
-        return url($path);
+    if (!preg_match('/\.(css|js)$/i', $relative)) {
+        return $url;
     }
 
-    return url('assets/' . $path);
+    // Stempel versi dari mtime file: tanpa ini browser tetap memakai CSS/JS lama di cache
+    // setelah git pull, jadi tampilan terlihat berantakan (markup baru, stylesheet lama).
+    $version = @filemtime(dirname(__DIR__) . '/' . $relative);
+
+    return $version ? $url . '?v=' . $version : $url;
 }
 
 function redirect(string $path): never

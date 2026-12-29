@@ -17,3 +17,14 @@ Options -Indexes
         Deny from all
     </FilesMatch>
 </IfModule>
+
+# Halaman selalu diambil ulang (isi booking & stok berubah terus); aset boleh di-cache
+# karena asset() menempelkan ?v=<mtime> sehingga browser ikut menarik versi baru.
+<IfModule mod_headers.c>
+    <FilesMatch "\.(php)$">
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+    <FilesMatch "\.(css|js)$">
+        Header set Cache-Control "public, max-age=604800"
+    </FilesMatch>
+</IfModule>
