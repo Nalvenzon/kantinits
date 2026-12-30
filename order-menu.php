@@ -16,6 +16,7 @@ if ($booking === null) {
 }
 
 $canOrder = order_open_for($booking);
+$confirmedAt = order_confirmation_for((int) $booking['id']);
 $catalog = $canOrder ? menu_catalog((string) $booking['booking_date']) : [];
 
 require __DIR__ . '/app/views/public_header.php';
@@ -42,7 +43,18 @@ require __DIR__ . '/app/views/public_header.php';
 
 <?php if (!$canOrder): ?>
     <section class="card card-pad section">
-        <?php if ($booking['booking_date'] < date('Y-m-d')): ?>
+        <?php if ($confirmedAt !== null): ?>
+            <div class="alert alert-success" style="margin-bottom: 18px">
+                <strong>Menu sudah dikonfirmasi final</strong><br>
+                Pesanan untuk booking <?= e($booking['code']) ?> kamu konfirmasi pada
+                <?= e(date('d/m/Y H:i', strtotime($confirmedAt))) ?> WIB, jadi daftar menu dikunci dan tidak bisa
+                ditambah atau diubah lagi. Kalau masih ada yang perlu diubah, hubungi admin lewat WhatsApp pada hari-H.
+            </div>
+            <?php require __DIR__ . '/app/views/wa-contact.php'; ?>
+            <div style="text-align: center; margin-top: 18px">
+                <a class="button button-secondary" href="<?= e(url('check-booking.php?code=' . urlencode($booking['code']))) ?>">Lihat Pesanan &amp; Status</a>
+            </div>
+        <?php elseif ($booking['booking_date'] < date('Y-m-d')): ?>
             <div class="empty-state">
                 <strong>Tanggal booking sudah lewat</strong>
                 Pemesanan menu tidak dapat dibuka untuk booking pada tanggal sebelumnya.
@@ -53,9 +65,11 @@ require __DIR__ . '/app/views/public_header.php';
                 Status booking saat ini adalah <?= e(booking_status_label($booking['status'])) ?>.
             </div>
         <?php endif; ?>
-        <div style="text-align: center">
-            <a class="button button-secondary" href="<?= e(url('check-booking.php?code=' . urlencode($booking['code']))) ?>">Cek Status Booking</a>
-        </div>
+        <?php if ($confirmedAt === null): ?>
+            <div style="text-align: center">
+                <a class="button button-secondary" href="<?= e(url('check-booking.php?code=' . urlencode($booking['code']))) ?>">Cek Status Booking</a>
+            </div>
+        <?php endif; ?>
     </section>
 <?php elseif ($catalog === []): ?>
     <section class="card card-pad section">
@@ -85,6 +99,7 @@ require __DIR__ . '/app/views/public_header.php';
                 </div>
                 <p id="stand-summary" class="menu-toolbar-note"></p>
                 <p class="menu-toolbar-note">Jumlah pesanan boleh melebihi sisa stok. Sisanya otomatis diganti menu lain atau kami carikan oleh dapur.</p>
+                <p class="menu-toolbar-note">Setelah memesan, tekan <strong>Konfirmasi Pesanan</strong> di halaman struk supaya menunya final dan dapur tidak salah siapkan.</p>
             </div>
 
             <div class="menu-list">

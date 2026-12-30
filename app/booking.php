@@ -68,10 +68,8 @@ function booking_create(array $input): array
     $customerName = trim((string) ($input['customer_name'] ?? ''));
     $department = trim((string) ($input['department'] ?? ''));
     $phone = trim((string) ($input['phone'] ?? ''));
-    $picPhone = trim((string) ($input['pic_phone'] ?? ''));
     $email = strtolower(trim((string) ($input['email'] ?? '')));
     $purpose = trim((string) ($input['purpose'] ?? ''));
-    $notes = trim((string) ($input['notes'] ?? ''));
 
     if (!in_array($visitorType, ['internal', 'external'], true)) {
         throw new BookingException('Jenis pemesan tidak valid.');
@@ -89,9 +87,9 @@ function booking_create(array $input): array
         throw new BookingException('Judul kegiatan maksimal 150 karakter.');
     }
 
-    // NIP hanya berlaku untuk warga ITS (internal). Pemesan eksternal tidak pakai NIP.
+    // NIP / NPP / NRP hanya berlaku untuk warga ITS (internal). Pemesan eksternal tidak memakainya.
     if ($visitorType === 'internal' && ($nip === '' || !preg_match('/^[A-Za-z0-9\-\/.]{5,30}$/', $nip))) {
-        throw new BookingException('NIP wajib diisi dengan benar untuk pemesan internal.');
+        throw new BookingException('NIP / NPP / NRP wajib diisi dengan benar untuk pemesan internal.');
     }
 
     if ($visitorType === 'external') {
@@ -104,33 +102,28 @@ function booking_create(array $input): array
 
     if ($department === '' || mb_strlen($department) < 2) {
         throw new BookingException($visitorType === 'internal'
-            ? 'Unit atau fakultas asal wajib diisi.'
+            ? 'Dept / Unit asal wajib diisi.'
             : 'Instansi atau perusahaan asal wajib diisi.');
     }
 
     if (!preg_match('/^[0-9+()\-\s]{8,30}$/', $phone)) {
-        throw new BookingException('Nomor telepon tidak valid.');
-    }
-
-    if ($picPhone === '') {
-        $picPhone = $phone;
-    }
-
-    if (!preg_match('/^[0-9+()\-\s]{8,30}$/', $picPhone)) {
-        throw new BookingException('Nomor PIC tidak valid.');
+        throw new BookingException('Nomor WhatsApp / HP tidak valid.');
     }
 
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 150) {
         throw new BookingException('Email tidak valid.');
     }
 
+    if (mb_strlen($purpose) < 5) {
+        throw new BookingException('Detail kegiatan wajib diisi, minimal 5 karakter.');
+    }
+
     if (mb_strlen($purpose) > 500) {
         throw new BookingException('Detail kegiatan maksimal 500 karakter.');
     }
 
-    if (mb_strlen($notes) > 500) {
-        throw new BookingException('Catatan maksimal 500 karakter.');
-    }
+    // Field No. PIC tidak lagi ada di form; kolomnya diisi nomor pemesan supaya data tetap lengkap.
+    $picPhone = $phone;
 
     $pdo = db();
     $check = $pdo->prepare('SELECT id FROM sessions WHERE id = ? AND active = 1 LIMIT 1');
@@ -180,7 +173,7 @@ function booking_create(array $input): array
             $picPhone,
             $email,
             $purpose,
-            $notes !== '' ? $notes : null,
+            null,
             $date,
             $sessionId,
             $roomId,

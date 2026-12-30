@@ -104,8 +104,9 @@ function vip_unit_definitions(): array
 }
 
 /**
- * Harga per sesi [Pagi, Siang, Sore] per jenis pemesan — angka yang dipakai di database
- * utama. Ubah di sini kalau harga resmi berubah, lalu jalankan `php database/setup.php`
+ * Harga per sesi [Sesi 1, Sesi 2] per jenis pemesan — angka yang dipakai di database utama
+ * (Sesi 1 = 09:00-11:30 memakai angka Pagi lama, Sesi 2 = 13:00-15:30 memakai angka Siang lama).
+ * Ubah di sini kalau harga resmi berubah, lalu jalankan `php database/setup.php`
  * (setup dan migrasi memakai file ini sebagai satu-satunya sumber), atau lewat SQL:
  * UPDATE room_session_prices SET price = ? WHERE room_id = ? AND session_id = ? AND visitor_type = ?
  */
@@ -113,21 +114,39 @@ function vip_price_definitions(): array
 {
     return [
         'VIP 1' => [
-            'full' => ['internal' => [300000, 350000, 350000], 'external' => [450000, 525000, 525000]],
-            'sub1' => ['internal' => [125000, 150000, 150000], 'external' => [200000, 225000, 225000]],
-            'sub2' => ['internal' => [175000, 200000, 200000], 'external' => [250000, 300000, 300000]],
+            'full' => ['internal' => [300000, 350000], 'external' => [450000, 525000]],
+            'sub1' => ['internal' => [125000, 150000], 'external' => [200000, 225000]],
+            'sub2' => ['internal' => [175000, 200000], 'external' => [250000, 300000]],
         ],
         'VIP 2' => [
-            'full' => ['internal' => [100000, 125000, 125000], 'external' => [150000, 190000, 190000]],
-            'sub1' => ['internal' => [50000, 65000, 65000], 'external' => [75000, 100000, 100000]],
-            'sub2' => ['internal' => [65000, 85000, 85000], 'external' => [100000, 125000, 125000]],
+            'full' => ['internal' => [100000, 125000], 'external' => [150000, 190000]],
+            'sub1' => ['internal' => [50000, 65000], 'external' => [75000, 100000]],
+            'sub2' => ['internal' => [65000, 85000], 'external' => [100000, 125000]],
         ],
         'VIP 3' => [
-            'full' => ['internal' => [150000, 200000, 200000], 'external' => [225000, 300000, 300000]],
-            'sub1' => ['internal' => [75000, 100000, 100000], 'external' => [115000, 150000, 150000]],
-            'sub2' => ['internal' => [100000, 125000, 125000], 'external' => [150000, 190000, 190000]],
+            'full' => ['internal' => [150000, 200000], 'external' => [225000, 300000]],
+            'sub1' => ['internal' => [75000, 100000], 'external' => [115000, 150000]],
+            'sub2' => ['internal' => [100000, 125000], 'external' => [150000, 190000]],
         ],
     ];
+}
+
+/**
+ * Daftar sesi resmi yang dipakai aplikasi. Sumber kebenaran untuk setup.php,
+ * setup-full.sql, dan migrate-two-sessions.php.
+ */
+function vip_session_definitions(): array
+{
+    return [
+        'Sesi 1' => ['start' => '09:00', 'end' => '11:30', 'sort' => 1, 'legacy' => 'Pagi'],
+        'Sesi 2' => ['start' => '13:00', 'end' => '15:30', 'sort' => 2, 'legacy' => 'Siang'],
+    ];
+}
+
+/** Nama sesi lama yang ditarik dari daftar booking (barisnya tetap ada untuk riwayat). */
+function vip_retired_sessions(): array
+{
+    return ['Sore'];
 }
 
 /**

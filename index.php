@@ -107,11 +107,12 @@ foreach ($schedule as $room) {
     }
 }
 
-$sessionRecapLabel = $selectedSession !== null
-    ? $selectedSession['name'] . (session_time_label($selectedSession['start_time'], $selectedSession['end_time']) !== ''
-        ? ' · ' . str_replace(' - ', '-', session_time_label($selectedSession['start_time'], $selectedSession['end_time']))
-        : '')
+$sessionTimeLabel = $selectedSession !== null
+    ? session_time_label($selectedSession['start_time'], $selectedSession['end_time'])
     : '';
+$sessionRecapLabel = $selectedSession === null ? '' : $selectedSession['name'] . ' · ' . ($sessionTimeLabel !== ''
+    ? str_replace(' - ', '-', $sessionTimeLabel) . ' WIB'
+    : 'jam belum diatur');
 
 // Mode partial: hanya blok jadwal & pemilih unit yang dikirim, dipakai app.js supaya halaman tidak reload.
 if (($_GET['partial'] ?? '') === 'schedule') {
@@ -123,6 +124,7 @@ if (($_GET['partial'] ?? '') === 'schedule') {
     header('Cache-Control: no-store');
     require __DIR__ . '/app/views/booking-picker.php';
     require __DIR__ . '/app/views/booking-jadwal.php';
+    require __DIR__ . '/app/views/booking-units.php';
     exit;
 }
 
@@ -133,21 +135,23 @@ require __DIR__ . '/app/views/public_header.php';
     <div>
         <span class="eyebrow">Reservasi Ruang VIP</span>
         <h1>Booking VIP Room Kantin Pusat ITS</h1>
-        <p>Isi data pemesan lebih dulu, lalu pilih tanggal, sesi, dan unit VIP. Setelah terkirim langsung lanjut pilih stand dan menu.</p>
+        <p>Isi data pemesan lebih dulu, lalu pilih tanggal dan sesi, cek jadwal harga, baru pilih unit VIP. Setelah terkirim langsung lanjut pilih stand dan menu.</p>
     </div>
 </div>
 
 <div class="step-bar" aria-label="Tahapan pemesanan">
     <div class="step active"><span class="step-number">1</span><span>Isi Form &amp; Pilih Jadwal</span></div>
     <div class="step"><span class="step-number">2</span><span>Pilih Stand &amp; Pesan Menu</span></div>
-    <div class="step"><span class="step-number">3</span><span>Hari-H: Hubungi Admin &amp; Ambil Pesanan</span></div>
+    <div class="step"><span class="step-number">3</span><span>Konfirmasi Pesanan</span></div>
+    <div class="step"><span class="step-number">4</span><span>Hari-H: Hubungi Admin &amp; Ambil Pesanan</span></div>
 </div>
 
 <?php if ($selectedSession === null): ?>
     <section class="card card-pad section">
         <div class="empty-state">
             <strong>Sesi booking belum diatur</strong>
-            Aktifkan sesi Pagi, Siang, atau Sore pada tabel sessions sebelum booking bisa dipakai.
+            Aktifkan <strong>Sesi 1</strong> (09:00–11:30) dan <strong>Sesi 2</strong> (13:00–15:30) pada tabel
+            <code>sessions</code>, atau jalankan <code>php database/setup.php</code>.
         </div>
     </section>
 <?php else: ?>
@@ -155,7 +159,10 @@ require __DIR__ . '/app/views/public_header.php';
         <div class="section-title">
             <div>
                 <h2>Form Booking</h2>
-                <p>Satu unit VIP dipakai satu grup dalam satu sesi. Unit Full, Sub 1, dan Sub 2 bisa dipesan terpisah.</p>
+                <p>
+                    Satu unit VIP dipakai satu grup dalam satu sesi. Tanda <span class="required-mark">*</span> wajib diisi
+                    — Unit Full, Sub 1, dan Sub 2 bisa dipesan terpisah.
+                </p>
             </div>
             <span class="badge badge-success"><?= $availableUnits ?> Unit Tersedia</span>
         </div>
@@ -167,7 +174,7 @@ require __DIR__ . '/app/views/public_header.php';
                 <input type="hidden" name="session_id" id="session_id" value="<?= $sessionId ?>">
 
                 <div class="form-section">
-                    <h3 class="form-section-title">1. Jenis Pemesanan</h3>
+                    <h3 class="form-section-title">1. Jenis Pemesanan <span class="required-mark" aria-hidden="true">*</span></h3>
                     <div class="type-cards" role="radiogroup" aria-label="Jenis Pemesan">
                         <label class="type-card">
                             <input type="radio" name="visitor_type" value="internal" <?= $visitorType === 'external' ? '' : 'checked' ?>>
@@ -176,7 +183,7 @@ require __DIR__ . '/app/views/public_header.php';
                             </span>
                             <span>
                                 <strong>Internal ITS</strong>
-                                <small>Warga ITS — NIP wajib diisi.</small>
+                                <small>Warga ITS — NIP / NPP / NRP wajib diisi.</small>
                             </span>
                         </label>
                         <label class="type-card">
@@ -186,7 +193,7 @@ require __DIR__ . '/app/views/public_header.php';
                             </span>
                             <span>
                                 <strong>Eksternal</strong>
-                                <small>Umum atau instansi — tanpa NIP.</small>
+                                <small>Umum atau instansi — tanpa NIP / NPP / NRP.</small>
                             </span>
                         </label>
                     </div>
@@ -196,34 +203,29 @@ require __DIR__ . '/app/views/public_header.php';
                     <h3 class="form-section-title">2. Data Pemesan</h3>
                     <div class="form-grid">
                         <div class="field">
-                            <label for="customer_name">Nama Pemesan</label>
+                            <label for="customer_name">Nama Pemesan <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="customer_name" name="customer_name" value="<?= old_input('customer_name') ?>" maxlength="100" placeholder="Contoh: Ahmad Fauzi" autocomplete="name" required>
                         </div>
 
                         <div class="field" data-visitor-only="internal">
-                            <label for="nip">NIP</label>
-                            <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP" autocomplete="off">
-                            <small class="field-hint">Hanya untuk pemesan internal ITS.</small>
+                            <label for="nip">NIP / NPP / NRP <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="nip" name="nip" value="<?= old_input('nip') ?>" maxlength="30" placeholder="Masukkan NIP / NPP / NRP" autocomplete="off">
+                            <small class="field-hint">Wajib untuk pemesan internal ITS, otomatis disembunyikan untuk pemesan eksternal.</small>
+                        </div>
+
+                        <div class="field">
+                            <label for="phone">No. WA / HP <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input id="phone" name="phone" type="tel" value="<?= old_input('phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel" inputmode="tel" required>
+                            <small class="field-hint">Nomor yang aktif di WhatsApp untuk koordinasi hari-H.</small>
                         </div>
 
                         <div class="field full">
-                            <label for="department" data-department-label>Department / Unit</label>
+                            <label for="department"><span data-department-text>Dept / Unit</span> <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="department" name="department" value="<?= old_input('department') ?>" maxlength="150" placeholder="Contoh: Department Teknik Informasi" autocomplete="organization" required>
                         </div>
 
-                        <div class="field">
-                            <label for="phone">No. Telepon</label>
-                            <input id="phone" name="phone" type="tel" value="<?= old_input('phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel" required>
-                        </div>
-
-                        <div class="field">
-                            <label for="pic_phone">No. PIC <span class="label-optional">opsional</span></label>
-                            <input id="pic_phone" name="pic_phone" type="tel" value="<?= old_input('pic_phone') ?>" maxlength="30" placeholder="08xxxxxxxxxx" autocomplete="tel">
-                            <small class="field-hint">Kosongkan jika sama dengan No. Telepon.</small>
-                        </div>
-
                         <div class="field full">
-                            <label for="email">Email</label>
+                            <label for="email">Email <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="email" name="email" type="email" value="<?= old_input('email') ?>" maxlength="150" placeholder="nama@email.com" autocomplete="email" required>
                         </div>
                     </div>
@@ -233,26 +235,29 @@ require __DIR__ . '/app/views/public_header.php';
                     <h3 class="form-section-title">3. Kegiatan</h3>
                     <div class="form-grid">
                         <div class="field full">
-                            <label for="activity_title">Judul Kegiatan</label>
+                            <label for="activity_title">Judul Kegiatan <span class="required-mark" aria-hidden="true">*</span></label>
                             <input id="activity_title" name="activity_title" value="<?= old_input('activity_title') ?>" maxlength="150" placeholder="Contoh: Rapat Koordinasi Kurikulum 2026" required>
                         </div>
 
                         <div class="field full">
-                            <label for="purpose">Detail Kegiatan <span class="label-optional">opsional</span></label>
-                            <textarea id="purpose" name="purpose" maxlength="500" placeholder="Tambahan penjelasan mengenai kegiatan"><?= old_input('purpose') ?></textarea>
-                        </div>
-
-                        <div class="field full">
-                            <label for="notes">Catatan <span class="label-optional">opsional</span></label>
-                            <input id="notes" name="notes" value="<?= old_input('notes') ?>" maxlength="500" placeholder="Kebutuhan khusus atau keterangan tambahan">
+                            <label for="purpose">Detail Kegiatan <span class="required-mark" aria-hidden="true">*</span></label>
+                            <textarea id="purpose" name="purpose" maxlength="500" placeholder="Peserta, agenda, dan kebutuhan ruangan" required><?= old_input('purpose') ?></textarea>
+                            <small class="field-hint">Contoh: rapat persiapan akreditasi, 12 peserta, butuh proyektor.</small>
                         </div>
                     </div>
                 </div>
 
                 <?php require __DIR__ . '/app/views/booking-picker.php'; ?>
 
-                <div class="form-actions">
-                    <p>Setelah dikirim, booking langsung tercatat dan kamu diarahkan ke daftar stand untuk pesan menu.</p>
+                <?php require __DIR__ . '/app/views/booking-jadwal.php'; ?>
+
+                <?php require __DIR__ . '/app/views/booking-units.php'; ?>
+
+                <div class="form-actions form-actions-final">
+                    <p>
+                        Cek lagi ringkasan di samping, lalu kirim. Setelah dikirim, booking langsung tercatat dan
+                        kamu diarahkan ke daftar stand untuk pesan menu.
+                    </p>
                     <button class="button button-primary" type="submit" <?= $schedule === [] ? 'disabled' : '' ?>>Ajukan Booking &amp; Pilih Menu</button>
                 </div>
             </form>
@@ -280,13 +285,12 @@ require __DIR__ . '/app/views/public_header.php';
                     <strong class="recap-value" id="recap-visitor"><?= e(visitor_type_label($visitorType)) ?></strong>
                 </div>
                 <p class="recap-note">
-                    Booking langsung berstatus <strong>Disetujui</strong>. Kalau ada perubahan pesanan, hubungi admin lewat WhatsApp pada hari-H.
+                    Booking langsung berstatus <strong>Disetujui</strong>. Setelah pesanan menu kamu
+                    <strong>konfirmasi</strong>, menu terkunci — kalau masih ada perubahan, hubungi admin lewat WhatsApp pada hari-H.
                 </p>
             </aside>
         </div>
     </section>
-
-    <?php require __DIR__ . '/app/views/booking-jadwal.php'; ?>
 <?php endif; ?>
 
 <?php require __DIR__ . '/app/views/public_footer.php'; ?>

@@ -10,6 +10,8 @@ $pageTitle = 'Cek Booking';
 $code = isset($_GET['code']) && is_string($_GET['code']) ? trim($_GET['code']) : '';
 $booking = $code !== '' ? booking_find_by_code($code) : null;
 $orders = $booking !== null ? orders_for_booking((int) $booking['id']) : [];
+$confirmedAt = $booking !== null ? order_confirmation_for((int) $booking['id']) : null;
+$canOrder = $booking !== null && order_open_for($booking);
 
 require __DIR__ . '/app/views/public_header.php';
 ?>
@@ -43,9 +45,9 @@ require __DIR__ . '/app/views/public_header.php';
                 <span class="eyebrow"><?= e($booking['code']) ?></span>
                 <h2><?= e($booking['room_name']) ?></h2>
                 <p>
-                    <?= e(format_date_id($booking['booking_date'])) ?> · Sesi <?= e($booking['session_name']) ?>
+                    <?= e(format_date_id($booking['booking_date'])) ?> · <?= e($booking['session_name']) ?>
                     <?php if (!empty($booking['start_time']) && !empty($booking['end_time'])): ?>
-                        (<?= e(substr((string) $booking['start_time'], 0, 5)) ?>–<?= e(substr((string) $booking['end_time'], 0, 5)) ?>)
+                        (<?= e(substr((string) $booking['start_time'], 0, 5)) ?>–<?= e(substr((string) $booking['end_time'], 0, 5)) ?> WIB)
                     <?php endif; ?>
                 </p>
             </div>
@@ -61,7 +63,7 @@ require __DIR__ . '/app/views/public_header.php';
             </div>
             <?php if ((string) $booking['visitor_type'] === 'internal'): ?>
                 <div class="detail-item">
-                    <span>NIP</span>
+                    <span>NIP / NPP / NRP</span>
                     <strong><?= e($booking['nip']) ?></strong>
                 </div>
             <?php endif; ?>
@@ -78,12 +80,8 @@ require __DIR__ . '/app/views/public_header.php';
                 <strong><?= e($booking['department']) ?></strong>
             </div>
             <div class="detail-item">
-                <span>No. Telepon</span>
+                <span>No. WA / HP</span>
                 <strong><?= e($booking['phone']) ?></strong>
-            </div>
-            <div class="detail-item">
-                <span>No. PIC</span>
-                <strong><?= e($booking['pic_phone'] ?: $booking['phone']) ?></strong>
             </div>
             <div class="detail-item">
                 <span>Email</span>
@@ -102,13 +100,17 @@ require __DIR__ . '/app/views/public_header.php';
                 Booking lama masih berstatus diperiksa. Booking baru langsung tercatat dan berstatus disetujui.
                 Stand dan menu sudah bisa dipilih sekarang.
             </div>
-            <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pilih Stand &amp; Pesan Menu</a>
+            <?php if ($canOrder): ?>
+                <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pilih Stand &amp; Pesan Menu</a>
+            <?php endif; ?>
         <?php elseif ($booking['status'] === 'approved'): ?>
             <div class="alert alert-success" style="margin-top: 22px">
                 Booking <?= e($booking['code']) ?> atas nama <?= e($booking['customer_name']) ?> sudah tercatat.
-                Unit VIP dan pesanan menu kamu sudah dikunci untuk sesi ini.
+                Unit VIP dan jadwal kamu sudah dikunci untuk sesi ini.
             </div>
-            <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pesan Menu Lagi</a>
+            <?php if ($canOrder): ?>
+                <a class="button button-primary" href="<?= e(url('order-menu.php?code=' . urlencode($booking['code']))) ?>">Pesan Menu Lagi</a>
+            <?php endif; ?>
         <?php elseif ($booking['status'] === 'rejected'): ?>
             <div class="alert alert-error" style="margin-top: 22px">
                 Booking ditolak. Silakan hubungi kantin untuk informasi lebih lanjut.
@@ -137,7 +139,7 @@ require __DIR__ . '/app/views/public_header.php';
         </div>
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Kode</th><th>Item</th><th>Total</th><th>Status</th><th>Waktu</th></tr></thead>
+                <thead><tr><th>Kode</th><th>Item</th><th>Total</th><th>Status</th><th>Konfirmasi</th><th>Waktu</th></tr></thead>
                 <tbody>
                     <?php foreach ($orders as $order): ?>
                         <tr>
@@ -150,12 +152,27 @@ require __DIR__ . '/app/views/public_header.php';
                             </td>
                             <td><?= e(format_rupiah((int) $order['total'])) ?></td>
                             <td><span class="badge badge-<?= e(order_status_class($order['status'])) ?>"><?= e(order_status_label($order['status'])) ?></span></td>
+                            <td>
+                                <?php if (($order['confirmed_at'] ?? null) !== null): ?>
+                                    <span class="badge badge-success">Final · <?= e(date('d/m/Y H:i', strtotime((string) $order['confirmed_at']))) ?></span>
+                                <?php else: ?>
+                                    <span class="badge badge-muted">Belum</span>
+                                <?php endif; ?>
+                            </td>
                             <td><?= e(date('d/m/Y H:i', strtotime($order['created_at']))) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>
         </div>
+
+        <?php if ($orders !== []): ?>
+            <?php
+            $order = $orders[0];
+            $confirmView = 'booking';
+            require __DIR__ . '/app/views/order-confirm.php';
+            ?>
+        <?php endif; ?>
     </section>
 <?php endif; ?>
 

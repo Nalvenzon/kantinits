@@ -1,21 +1,20 @@
 <?php
 
 /**
- * Tabel "Jadwal & Harga Semua Sesi". Dibungkus section#jadwal supaya ikut diganti
- * lewat index.php?partial=schedule. Sel yang kosong dirender sebagai <button> penuh
+ * Tabel "Jadwal & Harga Semua Sesi" (langkah 5 form booking, duduk antara pemilih sesi
+ * dan daftar unit VIP). Dibungkus section#jadwal supaya ikut diganti lewat
+ * index.php?partial=schedule. Sel yang kosong dirender sebagai <button> penuh
  * supaya target kliknya sebesar sel (bukan cuma tombol kecil di tengahnya).
  *
  * Variabel dari index.php (global scope): $date, $sessions, $schedule, $sessionId.
  */
 ?>
-<section class="card card-pad section" id="jadwal">
-    <div class="section-title">
-        <div>
-            <h2>Jadwal &amp; Harga Semua Sesi</h2>
-            <p><?= e(format_date_id($date)) ?> — status tiap sesi per unit VIP. Klik sel yang kosong untuk memilih.</p>
-        </div>
-        <a class="button button-small button-secondary" href="#booking-form-el">Lihat Unit Terpilih</a>
-    </div>
+<section class="card card-pad form-section schedule-block" id="jadwal">
+    <h3 class="form-section-title">5. Jadwal &amp; Harga Semua Sesi</h3>
+    <p class="form-section-note">
+        <strong><?= e(format_date_id($date)) ?></strong> — status tiap sesi per unit VIP.
+        Klik sel yang kosong untuk memilih; halaman tetap di tempat, unit terpilih ikut ditandai di langkah 6.
+    </p>
 
     <div class="schedule-legend">
         <span class="legend-item"><span class="legend-swatch free"></span> Kosong</span>
@@ -42,7 +41,7 @@
                     <tr class="<?= $isCurrentSession ? 'is-current' : '' ?>">
                         <th>
                             <strong><?= e($session['name']) ?></strong>
-                            <small><?= e(session_time_label($session['start_time'], $session['end_time']) ?: 'Jam belum diatur') ?></small>
+                            <small><?= e(session_time_label($session['start_time'], $session['end_time']) !== '' ? session_time_label($session['start_time'], $session['end_time']) . ' WIB' : 'Jam belum diatur') ?></small>
                             <?php if ($isCurrentSession): ?><span class="row-flag">Sesi aktif</span><?php endif; ?>
                         </th>
                         <?php foreach ($schedule as $room): ?>

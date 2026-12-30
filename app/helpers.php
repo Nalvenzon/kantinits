@@ -260,7 +260,7 @@ function booking_status_class(string $status): string
 function order_status_label(string $status): string
 {
     return match ($status) {
-        'pending' => 'Menunggu Konfirmasi',
+        'pending' => 'Menunggu Dapur',
         'cooking' => 'Dimasak',
         'ready' => 'Siap Disajikan',
         'completed' => 'Selesai',

@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS orders (
     status ENUM('pending', 'cooking', 'ready', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     total BIGINT UNSIGNED NOT NULL DEFAULT 0,
     notes VARCHAR(500) NULL,
+    confirmed_at TIMESTAMP NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_orders_status (status, created_at),

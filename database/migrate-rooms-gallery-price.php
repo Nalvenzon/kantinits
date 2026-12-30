@@ -69,7 +69,7 @@ if (!rooms_table_exists($pdo, 'room_session_prices')) {
 }
 
 // Jam default sesi; hanya diisi kalau masih kosong supaya edit admin tidak tertimpa.
-$sessionTimes = ['Pagi' => ['08:00', '12:00'], 'Siang' => ['12:00', '15:00'], 'Sore' => ['15:00', '18:00']];
+$sessionTimes = ['Sesi 1' => ['09:00', '11:30'], 'Sesi 2' => ['13:00', '15:30']];
 $statement = $pdo->prepare('UPDATE sessions SET start_time = ?, end_time = ? WHERE name = ? AND start_time IS NULL');
 foreach ($sessionTimes as $name => [$start, $end]) {
     $statement->execute([$start, $end, $name]);
@@ -93,9 +93,9 @@ foreach ($roomImages as $roomId => [$primary, $secondary]) {
 
 // Harga sewa per sesi — nilai contoh, ubah lewat tabel room_session_prices di phpMyAdmin.
 $prices = [
-    1 => [300000, 350000, 350000],
-    2 => [100000, 125000, 125000],
-    3 => [150000, 200000, 200000],
+    1 => [300000, 350000],
+    2 => [100000, 125000],
+    3 => [150000, 200000],
 ];
 
 $sessions = $pdo->query('SELECT id, name FROM sessions WHERE active = 1 ORDER BY sort_order, name')->fetchAll();

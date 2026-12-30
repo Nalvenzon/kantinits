@@ -61,54 +61,6 @@ foreach (explode(";\n", $schema) as $query) {
     }
 }
 
-$seedSessions = $pdo->prepare('INSERT IGNORE INTO sessions (name, start_time, end_time, sort_order) VALUES (?, ?, ?, ?)');
-foreach ([
-    'Pagi' => ['08:00', '12:00', 1],
-    'Siang' => ['12:00', '15:00', 2],
-    'Sore' => ['15:00', '18:00', 3],
-] as $name => [$start, $end, $sortOrder]) {
-    $seedSessions->execute([$name, $start, $end, $sortOrder]);
-}
-
-// Kolom yang harus ada supaya halaman booking & order jalan.
-$expectedColumns = [
-    ['bookings', 'visitor_type'],
-    ['bookings', 'activity_title'],
-    ['bookings', 'pic_phone'],
-    ['bookings', 'department'],
-    ['bookings', 'nip'],
-    ['bookings', 'email'],
-    ['bookings', 'purpose'],
-    ['menu_items', 'stock'],
-    ['order_items', 'requested_quantity'],
-    ['order_items', 'replaces_item'],
-    ['order_items', 'substitute_note'],
-    ['rooms', 'image'],
-    ['rooms', 'image_2'],
-    ['rooms', 'vip_group'],
-    ['rooms', 'unit_type'],
-    ['rooms', 'facilities'],
-    ['room_session_prices', 'visitor_type'],
-];
-
-$columnCheck = $pdo->prepare('
-    SELECT COUNT(*)
-    FROM information_schema.columns
-    WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
-');
-
-$missingColumns = static function () use ($expectedColumns, $columnCheck): array {
-    $missing = [];
-    foreach ($expectedColumns as [$table, $column]) {
-        $columnCheck->execute([$table, $column]);
-        if ((int) $columnCheck->fetchColumn() === 0) {
-            $missing[] = "{$table}.{$column}";
-        }
-    }
-
-    return $missing;
-};
-
 $runStep = static function (string $file) use ($pdo): void {
     $binary = PHP_BINARY !== '' ? PHP_BINARY : 'php';
     passthru(escapeshellarg($binary) . ' ' . escapeshellarg(__DIR__ . '/' . $file), $status);
@@ -119,17 +71,82 @@ $runStep = static function (string $file) use ($pdo): void {
     }
 };
 
-$pending = $missingColumns();
-if ($pending !== []) {
-    echo "Database lama terdeteksi, melengkapi: " . implode(', ', $pending) . ".\n";
-    foreach ([
-        'migrate-booking-biodata.php',
-        'migrate-kantin-revisi.php',
-        'migrate-rooms-gallery-price.php',
-        'migrate-vip-units-pricing.php',
-    ] as $file) {
-        $runStep($file);
+// Sesi resmi: Sesi 1 (09:00-11:30) dan Sesi 2 (13:00-15:30). Migrasi ini selalu dijalankan
+// supaya sesi lama (Pagi/Siang/Sore) diganti, bukan ditambahkan di sampingnya, dan harga sesi
+// yang ditarik ikut terhapus. Idempotent: kalau sudah sesuai, tidak ada yang diubah.
+echo "Menyesuaikan sesi booking menjadi " . implode(' + ', array_keys(vip_session_definitions())) . ".\n";
+$runStep('migrate-two-sessions.php');
+
+$seedSessions = $pdo->prepare('
+    INSERT INTO sessions (name, start_time, end_time, sort_order, active)
+    VALUES (?, ?, ?, ?, 1)
+    ON DUPLICATE KEY UPDATE start_time = VALUES(start_time), end_time = VALUES(end_time),
+                            sort_order = VALUES(sort_order), active = 1
+');
+foreach (vip_session_definitions() as $name => $definition) {
+    $seedSessions->execute([$name, $definition['start'], $definition['end'], $definition['sort']]);
+}
+
+// Kolom yang harus ada supaya halaman booking & order jalan, dipetakan ke file migrasinya.
+$migrations = [
+    'migrate-booking-biodata.php' => [
+        ['bookings', 'department'],
+        ['bookings', 'nip'],
+        ['bookings', 'email'],
+        ['bookings', 'purpose'],
+    ],
+    'migrate-kantin-revisi.php' => [
+        ['bookings', 'visitor_type'],
+        ['bookings', 'activity_title'],
+        ['bookings', 'pic_phone'],
+        ['menu_items', 'stock'],
+        ['order_items', 'requested_quantity'],
+        ['order_items', 'replaces_item'],
+        ['order_items', 'substitute_note'],
+    ],
+    'migrate-rooms-gallery-price.php' => [
+        ['rooms', 'image'],
+        ['rooms', 'image_2'],
+        ['room_session_prices', 'visitor_type'],
+    ],
+    'migrate-vip-units-pricing.php' => [
+        ['rooms', 'vip_group'],
+        ['rooms', 'unit_type'],
+        ['rooms', 'facilities'],
+    ],
+    'migrate-order-confirmation.php' => [
+        ['orders', 'confirmed_at'],
+    ],
+];
+
+$columnCheck = $pdo->prepare('
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
+');
+
+$missingColumns = static function (array $columns) use ($columnCheck): array {
+    $missing = [];
+    foreach ($columns as [$table, $column]) {
+        $columnCheck->execute([$table, $column]);
+        if ((int) $columnCheck->fetchColumn() === 0) {
+            $missing[] = "{$table}.{$column}";
+        }
     }
+
+    return $missing;
+};
+
+$allExpected = array_merge(...array_values($migrations));
+
+foreach ($migrations as $file => $columns) {
+    $pending = $missingColumns($columns);
+    if ($pending === []) {
+        continue;
+    }
+
+    echo "Database lama terdeteksi, melengkapi: " . implode(', ', $pending) . ".\n";
+    $runStep($file);
 }
 
 // Aksi ON DELETE disamakan supaya hapus booking/pesanan dari phpMyAdmin tidak error #1451.
@@ -158,7 +175,7 @@ if ($staleRules !== []) {
     $runStep('migrate-fk-ondelete.php');
 }
 
-$stillMissing = $missingColumns();
+$stillMissing = $missingColumns($allExpected);
 if ($stillMissing !== []) {
     fwrite(STDERR, 'Kolom berikut masih belum ada: ' . implode(', ', $stillMissing) . ".\n");
     exit(1);

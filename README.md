@@ -36,9 +36,11 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    - database belum ada → dibuat otomatis lalu schema dijalankan;
    - database lama → kolom/tabel yang ketinggalan dilengkapi lewat file migrasi
      (`migrate-booking-biodata.php`, `migrate-kantin-revisi.php`, `migrate-rooms-gallery-price.php`,
-     `migrate-vip-units-pricing.php` dipanggil otomatis berurutan);
-   - data referensi disamakan: sesi Pagi/Siang/Sore, 9 unit VIP (Full/Sub 1/Sub 2 untuk VIP 1-3)
-     beserta harga internal & eksternal per sesi, lalu 6 stand + 12 menu kantin.
+     `migrate-vip-units-pricing.php`, `migrate-order-confirmation.php`, `migrate-two-sessions.php`,
+     `migrate-fk-ondelete.php` — hanya yang benar-benar masih kurang, dijalankan otomatis);
+   - data referensi disamakan: 2 sesi (Sesi 1 = 09:00–11:30 WIB, Sesi 2 = 13:00–15:30 WIB),
+     9 unit VIP (Full/Sub 1/Sub 2 untuk VIP 1-3) beserta 36 harga internal & eksternal per sesi
+     (9 unit × 2 sesi × 2 jenis pemesan), lalu 6 stand + 12 menu kantin.
 
    Tabel `bookings`, `orders`, `order_items`, dan `room_slots` tidak pernah diubah atau dihapus,
    jadi `php database/setup.php` aman dijalankan berulang — termasuk setiap habis `git pull`.
@@ -63,7 +65,10 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    php database/migrate-kantin-revisi.php
    php database/migrate-rooms-gallery-price.php
    php database/migrate-vip-units-pricing.php
-   php database/migrate-vip-units-pricing.php --prices   # cetak daftar 54 harga
+   php database/migrate-vip-units-pricing.php --prices   # cetak daftar 36 harga
+   php database/migrate-two-sessions.php                 # Pagi/Siang/Sore → Sesi 1 + Sesi 2
+   php database/migrate-order-confirmation.php           # tambah kolom orders.confirmed_at
+   php database/migrate-fk-ondelete.php                  # ON DELETE agar hapus data tidak #1451
    php database/seed-stands.php                          # tanam ulang preset stand/menu
    ```
 
@@ -79,27 +84,49 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
      `room_id + session_id + visitor_type`), lalu membuat/memperbarui 9 unit VIP beserta harganya.
      Room lama (`VIP Room 1-3`) dipertahankan id-nya dan diganti namanya jadi `VIP 1 Full` dst,
      sehingga booking lama tidak kehilangan room.
+   - `migrate-two-sessions.php` mengganti tiga sesi lama menjadi dua sesi resmi: baris `Pagi`
+     diganti jadi `Sesi 1` (09:00–11:30), `Siang` jadi `Sesi 2` (13:00–15:30), dan `Sore`
+     dinonaktifkan (`active = 0`) beserta harga sesinya dihapus. Id-nya dipertahankan, jadi
+     booking lama tetap terhubung ke sesinya masing-masing.
+   - `migrate-order-confirmation.php` menambahkan kolom `orders.confirmed_at` untuk fitur
+     **Konfirmasi Pesanan**.
+   - `migrate-fk-ondelete.php` memasang `ON DELETE CASCADE` (`orders`, `order_items`) dan
+     `ON DELETE SET NULL` (`room_slots.booking_id`) supaya menghapus booking/pesanan salah input
+     dari phpMyAdmin tidak lagi error `#1451`.
 
    Seeder stand/menu hanya menimpa `category`, `description`, dan `price`; kolom `stock`,
    `active`, dan `sold_out` dibiarkan supaya status operasional tiap mesin tidak hilang.
 
 ## Alur Booking & Pemesanan
 
-1. **Form booking paling atas.** Isian dimulai dari **Jenis Pemesanan** (paling atas), lanjut
-   Data Pemesan, Kegiatan, baru memilih tanggal/sesi/unit VIP — semuanya di satu form.
-   - **Internal ITS** (warga ITS) — NIP wajib diisi.
-   - **Eksternal** (umum/instansi) — NIP tidak dipakai, field NIP otomatis disembunyikan.
-   Field lain: **Judul Kegiatan** (wajib), **No. PIC** (kalau dikosongkan otomatis sama dengan
-   No. Telepon), nama, unit/instansi, email, detail kegiatan (opsional), dan catatan.
+Di bagian atas `index.php` ada bar 4 langkah mengikuti alur sebenarnya:
+**1 Isi Form & Pilih Jadwal → 2 Pilih Stand & Pesan Menu → 3 Konfirmasi Pesanan → 4 Hari-H: Hubungi Admin & Ambil Pesanan**.
+
+1. **Form booking paling atas, isian wajib ditandai bintang.** Nomor tiap bagian di halaman mengikuti
+   urutan ini: **1 Jenis Pemesanan** → **2 Data Pemesan** → **3 Kegiatan** → **4 Tanggal & Sesi** →
+   **5 Jadwal & Harga Semua Sesi** → **6 Pilih Unit VIP**, ditutup tombol
+   **Ajukan Booking & Pilih Menu** di paling bawah sebagai langkah konfirmasi isian.
+   Yang wajib (ada tanda `*` dan divalidasi ulang di server): **Judul Kegiatan**, **NIP / NPP / NRP**,
+   **Dept / Unit**, **No. WA / HP**, **Email**, dan **Detail Kegiatan**.
+   - **Internal ITS** (warga ITS) — NIP / NPP / NRP wajib diisi, field-nya tampil.
+   - **Eksternal** (umum/instansi) — field NIP / NPP / NRP disembunyikan dan tidak diminta;
+     label Dept/ Unit otomatis berubah jadi **Instansi / Perusahaan**.
+   Field **No. PIC** dan **Catatan** sudah dihapus dari form (kolom `bookings.pic_phone` tetap diisi
+   nomor pemesan, kolom `bookings.notes` dibiarkan NULL untuk data lama).
    Ringkasan di samping form menampilkan tanggal, sesi, unit VIP, harga sewa, dan jenis pemesan.
-2. **Tanggal & sesi tidak membuat halaman melompat.** Perpindah tanggal/sesi/unit diambil lewat
-   `index.php?partial=schedule` (HTTP fetch) lalu hanya blok **Tanggal & Sesi**, **Pilih Unit VIP**, dan
-   tabel jadwal yang diganti, jadi posisi scroll tetap dan isian form di atas tidak hilang. Kalau fetch
-   gagal atau JS mati, halaman fallback ke reload biasa dan isian tetap disimpan di `sessionStorage`
-   (termasuk posisi scroll). Panah `‹ ›` hanya menggeser minggu yang tampil tanpa mengubah tanggal terpilih,
-   tombol **Hari Ini** muncul saat tanggal terpilih bukan hari ini, dan input tanggal otomatis menggeser
+2. **Dua sesi saja: Sesi 1 (09:00–11:30 WIB) dan Sesi 2 (13:00–15:30 WIB).** Jam sesi tampil di
+   tombol sesi, di tabel jadwal, dan di semua struk.
+3. **Memilih tanggal/sesi/unit tidak membuat halaman melompat.** Tabel **Jadwal & Harga Semua Sesi**
+   sekarang berada tepat di bawah pemilih sesi dan di atas kartu unit VIP. Perpindahan tanggal/sesi/unit
+   diambil lewat `index.php?partial=schedule` (HTTP fetch) lalu hanya blok **Tanggal & Sesi**, tabel
+   **Jadwal**, dan blok **Pilih Unit VIP** yang diganti, jadi posisi scroll tetap dan isian form di atas
+   tidak hilang. Klik sel jadwal menandai unitnya di tempat (badge **Pilihan Anda** + bingkai biru),
+   tanpa `scrollIntoView` — halaman diam, tidak di-bounce ke kartu VIP. Kalau fetch gagal atau JS mati,
+   halaman fallback ke reload biasa dan isian tetap disimpan di `sessionStorage` (termasuk posisi scroll).
+   Panah `‹ ›` hanya menggeser minggu yang tampil tanpa mengubah tanggal terpilih, tombol **Hari Ini**
+   muncul saat tanggal terpilih bukan hari ini, dan input tanggal otomatis menggeser
    strip supaya tanggal itu ikut terlihat.
-3. **Unit VIP berdiri bebas.** Tiap VIP punya 3 unit yang bisa dipesan terpisah:
+4. **Unit VIP berdiri bebas.** Tiap VIP punya 3 unit yang bisa dipesan terpisah:
 
    | Unit | Fasilitas | Kapasitas |
    | --- | --- | --- |
@@ -119,14 +146,24 @@ Halaman yang dipakai customer saja — **panel admin sudah dihapus**, semua peng
    dan ringkasan di samping form langsung menampilkan unit + harganya. Di tabel jadwal, sel yang
    kosong seluruhnya bisa diklik (bukan cuma tombol kecil), dan sesi aktif ditandai "Sesi aktif"
    lengkap dengan jumlah unit kosong per sesi pada tombol sesi.
-4. **Booking langsung disetujui.** Tidak ada lagi tahap persetujuan, jadi status booking langsung
+5. **Booking langsung disetujui.** Tidak ada lagi tahap persetujuan, jadi status booking langsung
    `approved` begitu form dikirim dan customer diteruskan ke `order-menu.php?code=...` untuk
    memilih stand dan menu.
-5. **Kontak admin hanya pada hari-H.** Di halaman struk booking (`success.php`) dan `check-booking.php`
+6. **Konfirmasi Pesanan mengunci menu.** Setelah pesanan dikirim, halaman struk (`order-success.php`)
+   dan halaman cek booking menampilkan tombol **Konfirmasi Pesanan**. Begitu ditekan,
+   `orders.confirmed_at` diisi dan seluruh menu booking itu terkunci: `order-menu.php`, `process-order.php`,
+   dan tombol pesan lainnya tidak bisa menambah/mengubah pesanan lagi, jadi dapur tidak bingung
+   karena menu berubah belakangan. Kalau masih ada perubahan, customer diarahkan menghubungi admin
+   lewat WhatsApp pada hari-H. Konfirmasinya berlaku per booking: konfirmasi satu pesanan menandai
+   semua pesanan pada booking yang sama. Pembatalan (status `cancelled`) tidak bisa dikonfirmasi,
+   dan tanggal yang sudah lewat tidak perlu dikonfirmasi lagi. Kalau perlu membuka kembali menu yang
+   terlanjur dikonfirmasi: `UPDATE orders SET confirmed_at = NULL WHERE booking_id = ?`
+   (di halaman cek booking kolom **Konfirmasi** menunjukkan badge **Final** beserta jamnya).
+7. **Kontak admin hanya pada hari-H.** Di halaman struk booking (`success.php`) dan `check-booking.php`
    ada tombol **Hubungi Admin via WhatsApp** yang terkunci sampai tanggal booking tiba. Pada hari-H
    tombolnya aktif dan pesannya otomatis berisi kode booking, nama pemesan, unit, tanggal, dan sesi.
    Kalau `ADMIN_WHATSAPP` kosong, tombolnya tidak muncul dan pengunjung diarahkan menghubungi langsung.
-6. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat kolom `menu_items.stock`.
+8. **Stok dan penggantian menu.** Menu bisa diberi **stok** lewat kolom `menu_items.stock`.
    Sisa stok dihitung per tanggal booking: `stok - porsi yang sudah dipesan pada tanggal itu`
    (pesanan dibatalkan tidak dihitung). Kalau customer memesan 10 soto padahal sisa 5, pesanan tetap
    diproses: 5 porsi sesuai menu asal, 5 porsi diganti menu lain yang dipilih customer di keranjang.
@@ -141,10 +178,11 @@ Semua perubahan data dilakukan lewat phpMyAdmin / SQL:
 | --- | --- |
 | Harga sewa per sesi & jenis pemesan | `room_session_prices (room_id, session_id, visitor_type, price)` |
 | Fasilitas, kapasitas, foto unit VIP | `rooms (facilities, capacity, image, image_2, vip_group, unit_type, active)` |
-| Jam sesi Pagi/Siang/Sore | `sessions (name, start_time, end_time, sort_order, active)` |
+| Jam sesi (Sesi 1 / Sesi 2) | `sessions (name, start_time, end_time, sort_order, active)` |
 | Stand & menu | `stands`, `menu_items (name, description, price, stock, active, stand_id)` |
 | Status pesanan dapur | `orders.status` → `pending` / `cooking` / `ready` / `completed` / `cancelled` |
-| Batalkan booking & lepas slot | `bookings.status = 'cancelled'` lalu `UPDATE room_slots SET booking_id = NULL WHERE booking_id = ?` |
+| Menu final / buka lagi | `orders.confirmed_at` → isi = terkunci, `NULL` = masih bisa pesan |
+| Batalkan booking & lepas slot | `bookings.status = 'cancelled'` — sejak `migrate-fk-ondelete.php`, `DELETE FROM bookings WHERE id = ?` di phpMyAdmin sudah langsung membereskan `orders`, `order_items`, dan `room_slots` (tidak `#1451` lagi) |
 
 Tabel `admins` lama dibiarkan ada di database yang sudah terlanjur dibuat (tidak dipakai aplikasi);
 boleh di-`DROP TABLE admins` kalau mau dibersihkan.
@@ -172,21 +210,26 @@ Environment variable yang sudah diset di sistem (misalnya lewat menu Laragon > E
 ## Struktur
 
 ```
-index.php               Form booking (jenis pemesan, data pemesan, kegiatan) + tanggal/sesi/unit VIP + jadwal & harga.
-                        ?partial=schedule mengembalikan blok pemilih & jadwal saja untuk update tanpa reload.
-check-booking.php       Cek status booking via kode + kontak admin hari-H
+index.php               Form booking (jenis pemesan, data pemesan, kegiatan) → tanggal/sesi → jadwal &
+                        harga → unit VIP → tombol ajukan di paling bawah.
+                        ?partial=schedule mengembalikan blok pemilih, tabel jadwal, dan unit (update tanpa reload).
+check-booking.php       Cek status booking via kode, kolom Konfirmasi, tombol Konfirmasi Pesanan + WA hari-H
 success.php             Struk booking setelah form dikirim + tombol WA hari-H
-order-menu.php          Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang
-order-success.php       Struk pesanan
+order-menu.php          Pilihan stand (dropdown) + menu + keranjang, termasuk menu pengganti saat stok kurang.
+                        Otomatis terkunci kalau pesanan sudah dikonfirmasi.
+order-success.php       Struk pesanan + tombol Konfirmasi Pesanan
 process-booking.php     Pengolah form booking (status langsung approved), redirect ke order-menu.php
 process-order.php       Pengolah keranjang pesanan (termasuk `substitutes_json`)
+process-confirm-order.php Pengolah tombol Konfirmasi Pesanan (view=order / view=booking)
 app/                    Bootstrap, config, env, helpers, database, booking, order
-app/views/              Header/footer publik, flash, blok pemilih jadwal/unit (booking-picker.php),
-                        tabel jadwal (booking-jadwal.php), dan blok kontak WA admin
+app/views/              Header/footer publik, flash, blok tanggal & sesi (booking-picker.php),
+                        tabel jadwal (booking-jadwal.php), blok unit VIP (booking-units.php),
+                        panel Konfirmasi Pesanan (order-confirm.php), dan blok kontak WA admin
 database/               schema.sql, setup-full.sql, setup.php (satu perintah untuk semua),
-                        vip-units.php (unit + harga), seed-stands.php (stand + menu),
+                        vip-units.php (unit + sesi + harga), seed-stands.php (stand + menu),
                         migrate-booking-biodata.php, migrate-kantin-revisi.php,
-                        migrate-rooms-gallery-price.php, migrate-vip-units-pricing.php
+                        migrate-rooms-gallery-price.php, migrate-vip-units-pricing.php,
+                        migrate-two-sessions.php, migrate-order-confirmation.php, migrate-fk-ondelete.php
 assets/                 CSS, JS, dan foto room (assets/images/rooms/)
 ```
 

@@ -81,7 +81,8 @@ function order_find_by_id(int $orderId): ?array
 {
     $statement = db()->prepare('
         SELECT o.*, b.code AS booking_code, b.status AS booking_status, b.customer_name, b.department,
-               b.activity_title, b.booking_date, r.name AS room_name, s.name AS session_name
+               b.activity_title, b.booking_date, r.name AS room_name, s.name AS session_name,
+               s.start_time, s.end_time
         FROM orders o
         INNER JOIN bookings b ON b.id = o.booking_id
         INNER JOIN rooms r ON r.id = b.room_id
@@ -120,11 +121,82 @@ function order_find_by_code(string $code): ?array
 /**
  * Pesanan menu boleh dibuat begitu booking diajukan (status pending), jadi customer
  * langsung diarahkan ke stand setelah mengisi form. Dapur tetap menunggu booking disetujui.
+ * Setelah customer menekan Konfirmasi Pesanan, pemesanan dikunci sampai hari-H
+ * supaya tidak ada perubahan menu yang membingungkan admin/dapur.
  */
 function order_open_for(array $booking): bool
 {
-    return in_array((string) $booking['status'], ['pending', 'approved'], true)
-        && (string) $booking['booking_date'] >= date('Y-m-d');
+    if (!in_array((string) $booking['status'], ['pending', 'approved'], true)) {
+        return false;
+    }
+
+    if ((string) $booking['booking_date'] < date('Y-m-d')) {
+        return false;
+    }
+
+    return order_confirmation_for((int) $booking['id']) === null;
+}
+
+/** Waktu konfirmasi pertama pada booking ini, null berarti menu masih boleh diubah. */
+function order_confirmation_for(int $bookingId): ?string
+{
+    $statement = db()->prepare('
+        SELECT MIN(confirmed_at) FROM orders WHERE booking_id = ? AND confirmed_at IS NOT NULL
+    ');
+    $statement->execute([$bookingId]);
+    $confirmedAt = $statement->fetchColumn();
+
+    return ($confirmedAt === null || $confirmedAt === false) ? null : (string) $confirmedAt;
+}
+
+/**
+ * Menandai pesanan final oleh customer. Sekali dikonfirmasi tidak bisa dibatalkan dari
+ * halaman publik — perubahan berikutnya lewat WhatsApp admin (kolom confirmed_at di SQL
+ * tetap bisa di-null-kan kalau admin perlu membuka kembali pesanannya).
+ */
+function order_confirm(string $code): array
+{
+    $code = strtoupper(trim($code));
+    $pdo = db();
+    $pdo->beginTransaction();
+
+    try {
+        $statement = $pdo->prepare('
+            SELECT o.*, b.booking_date, b.status AS booking_state
+            FROM orders o
+            INNER JOIN bookings b ON b.id = o.booking_id
+            WHERE o.code = ?
+            LIMIT 1
+            FOR UPDATE
+        ');
+        $statement->execute([strtoupper(trim($code))]);
+        $order = $statement->fetch();
+
+        if (!$order) {
+            throw new OrderException('Pesanan tidak ditemukan.');
+        }
+
+        if ($order['confirmed_at'] !== null) {
+            throw new OrderException('Pesanan ' . $order['code'] . ' sudah dikonfirmasi sebelumnya.');
+        }
+
+        if ((string) $order['status'] === 'cancelled' || (string) $order['booking_state'] === 'cancelled') {
+            throw new OrderException('Pesanan yang dibatalkan tidak bisa dikonfirmasi.');
+        }
+
+        if ((string) $order['booking_date'] < date('Y-m-d')) {
+            throw new OrderException('Tanggal pesanan sudah lewat, konfirmasi tidak diperlukan lagi.');
+        }
+
+        $update = $pdo->prepare('UPDATE orders SET confirmed_at = NOW() WHERE booking_id = ? AND confirmed_at IS NULL');
+        $update->execute([(int) $order['booking_id']]);
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        $pdo->rollBack();
+        throw $exception;
+    }
+
+    return order_find_by_code((string) $order['code']);
 }
 
 function order_clip(string $text, int $max = 255): string
@@ -193,7 +265,9 @@ function order_create(string $bookingCode, mixed $rawItems, string $notes = '', 
         }
 
         if (!order_open_for($booking)) {
-            throw new OrderException('Pesanan menu tidak dapat dibuat untuk booking ini.');
+            throw new OrderException(order_confirmation_for((int) $booking['id']) !== null
+                ? 'Pesanan sudah kamu konfirmasi final, jadi menunya dikunci. Hubungi admin lewat WhatsApp pada hari-H kalau ada perubahan.'
+                : 'Pesanan menu tidak dapat dibuat untuk booking ini.');
         }
 
         $reserved = order_reserved_map($pdo, (string) $booking['booking_date']);

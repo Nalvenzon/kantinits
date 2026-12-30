@@ -13,7 +13,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const DRAFT_KEY = 'kantin-booking-draft';
         const SCROLL_KEY = 'kantin-booking-scroll';
         const skipFields = new Set(['csrf_token', 'booking_date', 'session_id']);
-        const motion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
         // Isi #picker-block dibongkar-pasang lewat fetch, jadi elemen selalu dibaca ulang dari DOM.
         const roomInputs = () => Array.from(bookingForm.querySelectorAll('input[name="room_id"]'));
@@ -21,7 +20,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const nipField = bookingForm.querySelector('[data-visitor-only="internal"]');
         const nipInput = bookingForm.querySelector('#nip');
         const departmentInput = bookingForm.querySelector('#department');
-        const departmentLabel = bookingForm.querySelector('[data-department-label]');
+        const departmentLabel = bookingForm.querySelector('[data-department-text]');
 
         const draftFields = () => Array.from(bookingForm.elements).filter((el) => el.name && !skipFields.has(el.name));
 
@@ -175,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!isInternal) nipInput.value = '';
             }
             if (departmentLabel) {
-                departmentLabel.textContent = isInternal ? 'Department / Unit' : 'Instansi / Perusahaan';
+                departmentLabel.textContent = isInternal ? 'Dept / Unit' : 'Instansi / Perusahaan';
             }
             if (departmentInput) {
                 departmentInput.placeholder = isInternal
@@ -238,6 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const doc = new DOMParser().parseFromString(html, 'text/html');
                     const swapped = swapBlock('#picker-block', doc);
                     swapBlock('#jadwal', doc);
+                    swapBlock('#units-block', doc);
                     if (!swapped) throw new Error('blok jadwal tidak ditemukan');
 
                     syncHidden();
@@ -265,9 +265,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 radio.checked = true;
                 applySelection();
                 saveDraft();
-                const row = radio.closest('.unit-row');
-                pulse(row);
-                row?.scrollIntoView({ behavior: motion, block: 'center' });
+                // Sengaja tanpa scrollIntoView: pilihan ditandai di tempat, halaman tidak ikut bergerak.
+                pulse(radio.closest('.unit-row'));
                 pulse(document.querySelector('[data-slot-room="' + roomId + '"][data-slot-session="' + sessionId + '"]'));
             };
 

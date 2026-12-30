@@ -1,12 +1,13 @@
 <?php
 
 /**
- * Blok "Tanggal & Sesi" + "Pilih Unit VIP".
- * Dibungkus #picker-block supaya bisa diambil ulang lewat index.php?partial=schedule
- * tanpa reload halaman (isian form di atasnya tetap utuh, scroll tidak melompat).
+ * Blok "Tanggal & Sesi" saja (langkah 4 form booking). Dibungkus #picker-block supaya bisa
+ * diambil ulang lewat index.php?partial=schedule tanpa reload halaman.
+ *
+ * Urutan tampilan di index.php: #picker-block -> #jadwal -> #units-block.
  *
  * Variabel dari index.php (global scope): $date, $today, $maxDate, $weekStart, $weekPrev,
- * $weekNext, $dayList, $sessionId, $selectedSession, $sessions, $sessionCounts, $groups, $visitorType.
+ * $weekNext, $dayList, $sessionId, $selectedSession, $sessions, $sessionCounts.
  */
 ?>
 <div class="picker-block" id="picker-block"
@@ -15,7 +16,7 @@
      data-session="<?= (int) $sessionId ?>"
      data-session-label="<?= e($sessionRecapLabel) ?>">
     <div class="form-section">
-        <h3 class="form-section-title">4. Tanggal &amp; Sesi</h3>
+        <h3 class="form-section-title">4. Tanggal &amp; Sesi <span class="required-mark" aria-hidden="true">*</span></h3>
         <p class="form-section-note">
             <strong><?= e(format_date_id($date)) ?></strong> — ganti tanggal atau sesi di sini, isian form di atas dan posisi halaman tetap sama.
         </p>
@@ -74,7 +75,7 @@
                             <span class="segment-mark" aria-hidden="true"></span><?= e($session['name']) ?>
                             <?php if ($isActive): ?><span class="segment-flag">Dipilih</span><?php endif; ?>
                         </span>
-                        <small><?= $timeLabel !== '' ? e($timeLabel) : 'Jam sesi belum diatur' ?></small>
+                        <small><?= $timeLabel !== '' ? e($timeLabel . ' WIB') : 'Jam sesi belum diatur' ?></small>
                         <span class="segment-count <?= $counts['free'] > 0 ? 'ok' : '' ?>">
                             <?= $counts['free'] > 0 ? $counts['free'] . ' unit kosong' : 'semua terisi' ?>
                         </span>
@@ -82,78 +83,5 @@
                 </a>
             <?php endforeach; ?>
         </div>
-    </div>
-
-    <div class="form-section">
-        <h3 class="form-section-title">5. Pilih Unit VIP</h3>
-        <p class="form-section-note">
-            Harga mengikuti jenis pemesanan dan sesi terpilih (<strong><?= e($selectedSession['name']) ?></strong>).
-            Klik salah satu unit, atau klik <em>Pilih</em> di tabel jadwal bawah.
-        </p>
-        <p class="picker-hint" id="picker-hint" role="status" aria-live="polite"></p>
-
-        <?php if ($groups === []): ?>
-            <div class="empty-state"><strong>Belum ada unit VIP</strong>Jalankan <code>php database/migrate-vip-units-pricing.php</code> untuk membuat 9 unit VIP beserta harganya.</div>
-        <?php else: ?>
-            <div class="vip-groups">
-                <?php foreach ($groups as $group): ?>
-                    <?php $openUnits = array_filter($group['units'], static fn (array $unit): bool => ($unit['active_slot']['is_available'] ?? false) === true); ?>
-                    <article class="vip-group">
-                        <div class="vip-group-media">
-                            <?php if (!empty($group['image'])): ?>
-                                <img src="<?= e(asset($group['image'])) ?>" alt="<?= e($group['name']) ?>" loading="lazy">
-                            <?php endif; ?>
-                            <?php if (!empty($group['image_2'])): ?>
-                                <img src="<?= e(asset($group['image_2'])) ?>" alt="<?= e($group['name']) ?> foto kedua" loading="lazy">
-                            <?php endif; ?>
-                        </div>
-                        <div class="vip-group-body">
-                            <div class="vip-group-head">
-                                <h3><?= e($group['name']) ?></h3>
-                                <span class="badge badge-<?= count($openUnits) > 0 ? 'success' : 'danger' ?>">
-                                    <?= count($openUnits) > 0 ? count($openUnits) . ' unit kosong' : 'semua terisi' ?>
-                                </span>
-                            </div>
-
-                            <div class="unit-list">
-                                <?php foreach ($group['units'] as $unit): ?>
-                                    <?php $slot = $unit['active_slot']; ?>
-                                    <?php $isAvailable = ($slot['is_available'] ?? false) === true; ?>
-                                    <label class="unit-row <?= $isAvailable ? '' : 'is-off' ?>" data-room-card="<?= (int) $unit['room_id'] ?>">
-                                        <input
-                                            type="radio"
-                                            name="room_id"
-                                            value="<?= (int) $unit['room_id'] ?>"
-                                            data-room-pick
-                                            data-room-name="<?= e($unit['room_name']) ?>"
-                                            data-price-internal="<?= $slot['price_internal'] !== null ? (int) $slot['price_internal'] : '' ?>"
-                                            data-price-external="<?= $slot['price_external'] !== null ? (int) $slot['price_external'] : '' ?>"
-                                            <?= $isAvailable ? '' : 'disabled' ?>
-                                        >
-                                        <span class="unit-row-body">
-                                            <span class="unit-top">
-                                                <strong class="unit-name"><?= e($unit['unit_label'] !== '' ? $unit['unit_label'] : $unit['room_name']) ?></strong>
-                                                <span class="unit-price" data-price="internal">
-                                                    <?= $slot['price_internal'] !== null ? e(format_rupiah($slot['price_internal'])) : 'belum diatur' ?>
-                                                </span>
-                                                <span class="unit-price" data-price="external">
-                                                    <?= $slot['price_external'] !== null ? e(format_rupiah($slot['price_external'])) : 'belum diatur' ?>
-                                                </span>
-                                            </span>
-                                            <small class="unit-fac"><?= e($unit['facilities'] ?: 'Tanpa fasilitas') ?></small>
-                                            <span class="unit-meta">
-                                                <span><?= $unit['capacity'] !== null ? (int) $unit['capacity'] . ' seat' : 'kapasitas bebas' ?></span>
-                                                <span class="unit-status <?= $isAvailable ? 'ok' : '' ?>"><?= e($slot['status_label'] ?? 'Tidak tersedia') ?></span>
-                                            </span>
-                                        </span>
-                                        <span class="unit-picked" aria-hidden="true">Pilihan Anda</span>
-                                    </label>
-                                <?php endforeach; ?>
-                            </div>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-            </div>
-        <?php endif; ?>
     </div>
 </div>

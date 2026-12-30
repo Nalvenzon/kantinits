@@ -277,6 +277,17 @@ main {
     font-weight: 600;
 }
 
+/* Penanda isian wajib: bintang merah kecil setelah label, dipakai di form booking. */
+.required-mark {
+    color: #d92d20;
+    font-weight: 800;
+    margin-left: 2px;
+}
+
+.form-section-title .required-mark {
+    margin-left: 4px;
+}
+
 .booking-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 280px;
@@ -722,6 +733,57 @@ textarea:disabled {
     margin: 0;
     color: var(--muted);
     font-size: 12px;
+}
+
+/* Tombol kirim jadi langkah terakhir, dipisah garis supaya terasa sebagai tombol konfirmasi. */
+.form-actions-final {
+    margin-top: 26px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+}
+
+/* Tabel jadwal disisipkan di tengah form (setelah pemilih sesi, sebelum daftar unit VIP). */
+.booking-form .schedule-block {
+    margin: 26px 0;
+}
+
+.booking-form .schedule-block .form-section-title {
+    margin-bottom: 8px;
+}
+
+/* Tombol konfirmasi pesanan di halaman struk / cek booking. */
+.confirm-block {
+    margin-top: 18px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--primary);
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.confirm-note-text {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+
+.confirm-note-text strong {
+    color: var(--navy);
+}
+
+.confirm-block .button {
+    width: 100%;
+}
+
+.confirm-note {
+    margin-top: 18px;
+}
+
+@media (min-width: 721px) {
+    .confirm-block .button {
+        width: auto;
+    }
 }
 
 .ticket {

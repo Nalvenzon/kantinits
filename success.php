@@ -39,7 +39,8 @@ require __DIR__ . '/app/views/public_header.php';
                 <span>Sesi</span>
                 <strong>
                     <?= e($booking['session_name']) ?>
-                    <?= $booking['start_time'] !== null ? '· ' . e(substr((string) $booking['start_time'], 0, 5)) : '' ?>
+                    <?php $ticketTime = session_time_label($booking['start_time'], $booking['end_time']); ?>
+                    <?= $ticketTime !== '' ? '· ' . e($ticketTime . ' WIB') : '' ?>
                 </strong>
             </div>
             <div class="detail-item">
@@ -52,7 +53,7 @@ require __DIR__ . '/app/views/public_header.php';
             </div>
             <?php if ((string) $booking['visitor_type'] === 'internal'): ?>
                 <div class="detail-item">
-                    <span>NIP</span>
+                    <span>NIP / NPP / NRP</span>
                     <strong><?= e($booking['nip']) ?></strong>
                 </div>
             <?php endif; ?>
@@ -69,12 +70,8 @@ require __DIR__ . '/app/views/public_header.php';
                 <strong><?= e($booking['department']) ?></strong>
             </div>
             <div class="detail-item">
-                <span>No. Telepon</span>
+                <span>No. WA / HP</span>
                 <strong><?= e($booking['phone']) ?></strong>
-            </div>
-            <div class="detail-item">
-                <span>No. PIC</span>
-                <strong><?= e($booking['pic_phone'] ?: $booking['phone']) ?></strong>
             </div>
             <div class="detail-item">
                 <span>Email</span>

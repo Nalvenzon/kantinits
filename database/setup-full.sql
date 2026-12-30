@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS orders (
     status ENUM('pending', 'cooking', 'ready', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
     total BIGINT UNSIGNED NOT NULL DEFAULT 0,
     notes VARCHAR(500) NULL,
+    confirmed_at TIMESTAMP NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_orders_status (status, created_at),
@@ -169,84 +170,98 @@ ON DUPLICATE KEY UPDATE
     image_2 = VALUES(image_2),
     active = VALUES(active);
 
-INSERT IGNORE INTO sessions (name, start_time, end_time, sort_order) VALUES
-    ('Pagi', '08:00', '12:00', 1),
-    ('Siang', '12:00', '15:00', 2),
-    ('Sore', '15:00', '18:00', 3);
+-- Sesi resmi: Sesi 1 = 09:00-11:30 WIB, Sesi 2 = 13:00-15:30 WIB.
+-- Baris lama Pagi/Siang diganti namanya (booking lama tetap terhubung), Sore dinonaktifkan.
+UPDATE sessions SET name = 'Sesi 1', start_time = '09:00', end_time = '11:30', sort_order = 1, active = 1 WHERE name = 'Pagi';
+UPDATE sessions SET name = 'Sesi 2', start_time = '13:00', end_time = '15:30', sort_order = 2, active = 1 WHERE name = 'Siang';
+UPDATE sessions SET active = 0 WHERE name = 'Sore';
+DELETE rp FROM room_session_prices rp
+    JOIN sessions s ON s.id = rp.session_id
+    WHERE s.name = 'Sore';
 
--- Harga sewa per sesi per jenis pemesan (Pagi/Siang/Sore), sumber angkanya sama dengan
--- database/vip-units.php. Ubah harga: UPDATE room_session_prices SET price = ? WHERE ...
-INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 300000 WHEN 2 THEN 350000 ELSE 350000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
+INSERT INTO sessions (name, start_time, end_time, sort_order, active) VALUES
+    ('Sesi 1', '09:00', '11:30', 1, 1),
+    ('Sesi 2', '13:00', '15:30', 2, 1)
+ON DUPLICATE KEY UPDATE
+    start_time = VALUES(start_time),
+    end_time = VALUES(end_time),
+    sort_order = VALUES(sort_order),
+    active = 1;
 
+-- Harga sewa per sesi per jenis pemesan (Sesi 1 = angka Pagi lama, Sesi 2 = angka Siang lama),
+-- sumber angkanya sama dengan database/vip-units.php. Ubah harga:
+-- UPDATE room_session_prices SET price = ? WHERE room_id = ? AND session_id = ? AND visitor_type = ?
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 450000 WHEN 2 THEN 525000 ELSE 525000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
-
-INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 125000 WHEN 2 THEN 150000 ELSE 150000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
-
-INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 200000 WHEN 2 THEN 225000 ELSE 225000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
-
-INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 175000 WHEN 2 THEN 200000 ELSE 200000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 300000 ELSE 350000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 1 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 250000 WHEN 2 THEN 300000 ELSE 300000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 1 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 450000 ELSE 525000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 1 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 125000 ELSE 150000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 1 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 190000 ELSE 190000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 200000 ELSE 225000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 1 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 50000 WHEN 2 THEN 65000 ELSE 65000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 175000 ELSE 200000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 1 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 75000 WHEN 2 THEN 100000 ELSE 100000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 250000 ELSE 300000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 1 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 65000 WHEN 2 THEN 85000 ELSE 85000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 100000 ELSE 125000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 2 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 2 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 150000 ELSE 190000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 2 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 200000 ELSE 200000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 50000 ELSE 65000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 2 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 225000 WHEN 2 THEN 300000 ELSE 300000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 75000 ELSE 100000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 2 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 75000 WHEN 2 THEN 100000 ELSE 100000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 65000 ELSE 85000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 2 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 115000 WHEN 2 THEN 150000 ELSE 150000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 100000 ELSE 125000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 2 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 100000 WHEN 2 THEN 125000 ELSE 125000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 150000 ELSE 200000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 3 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
-SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 150000 WHEN 2 THEN 190000 ELSE 190000 END
-FROM rooms r JOIN sessions s WHERE r.name = 'VIP 3 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 225000 ELSE 300000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 3 Full' ON DUPLICATE KEY UPDATE price = VALUES(price);
+
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 75000 ELSE 100000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 3 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
+
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 115000 ELSE 150000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 3 Sub 1' ON DUPLICATE KEY UPDATE price = VALUES(price);
+
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
+SELECT r.id, s.id, 'internal', CASE s.sort_order WHEN 1 THEN 100000 ELSE 125000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 3 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
+
+INSERT INTO room_session_prices (room_id, session_id, visitor_type, price)
+SELECT r.id, s.id, 'external', CASE s.sort_order WHEN 1 THEN 150000 ELSE 190000 END
+FROM rooms r JOIN sessions s ON s.active = 1 WHERE r.name = 'VIP 3 Sub 2' ON DUPLICATE KEY UPDATE price = VALUES(price);
 
 -- ---------------------------------------------------------------------------
 -- Stand dan menu (daftar sama dengan database pengembangan).
