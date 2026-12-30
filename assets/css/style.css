@@ -1734,7 +1734,7 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    min-width: 620px;
+    min-width: 420px;
 }
 
 .schedule-table th,
@@ -1749,6 +1749,12 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
     background: var(--background);
     color: var(--navy);
     font-size: 13px;
+    width: 30%;
+}
+
+.schedule-table thead th.corner-head {
+    width: auto;
+    text-align: left;
 }
 
 .schedule-table thead th small {
@@ -1764,7 +1770,13 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
 .schedule-table tbody th {
     background: var(--surface);
     text-align: left;
-    min-width: 165px;
+    min-width: 150px;
+}
+
+.schedule-table tbody tr.is-group-start th,
+.schedule-table tbody tr.is-group-start td {
+    border-top-width: 2px;
+    border-top-color: #c9d3e6;
 }
 
 .schedule-table tbody th strong {
@@ -1791,7 +1803,7 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
 /* Sel yang kosong dibungkus tombol supaya seluruh area sel bisa diklik. */
 .schedule-table button.slot {
     width: 100%;
-    min-height: 84px;
+    min-height: 74px;
     padding: 10px 8px;
     border: 1px dashed transparent;
     border-radius: 10px;
@@ -1856,11 +1868,6 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
     color: var(--primary-dark);
 }
 
-.slot-time {
-    color: var(--muted);
-    font-size: 12px;
-}
-
 .slot-price {
     color: var(--ink);
     font-size: 13px;
@@ -1879,14 +1886,16 @@ html[data-visitor="external"] .slot-price[data-price="internal"] {
     color: #fff;
 }
 
-.schedule-table thead th.is-chosen {
+/* Unit terpilih ditandai di kepala barisnya, sesi terpilih di kepala kolomnya. */
+.schedule-table tbody th.is-chosen {
     background: #e8efff;
     border-color: var(--primary);
     color: var(--primary-dark);
 }
 
-.schedule-table tbody tr.is-current th {
+.schedule-table thead th.is-current {
     background: #f5f8ff;
+    box-shadow: inset 0 -3px 0 var(--primary);
 }
 
 .row-flag {

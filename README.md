@@ -116,12 +116,16 @@ Di bagian atas `index.php` ada bar 4 langkah mengikuti alur sebenarnya:
    Ringkasan di samping form menampilkan tanggal, sesi, unit VIP, harga sewa, dan jenis pemesan.
 2. **Dua sesi saja: Sesi 1 (09:00–11:30 WIB) dan Sesi 2 (13:00–15:30 WIB).** Jam sesi tampil di
    tombol sesi, di tabel jadwal, dan di semua struk.
-3. **Memilih tanggal/sesi/unit tidak membuat halaman melompat.** Tabel **Jadwal & Harga Semua Sesi**
-   sekarang berada tepat di bawah pemilih sesi dan di atas kartu unit VIP. Perpindahan tanggal/sesi/unit
-   diambil lewat `index.php?partial=schedule` (HTTP fetch) lalu hanya blok **Tanggal & Sesi**, tabel
-   **Jadwal**, dan blok **Pilih Unit VIP** yang diganti, jadi posisi scroll tetap dan isian form di atas
-   tidak hilang. Klik sel jadwal menandai unitnya di tempat (badge **Pilihan Anda** + bingkai biru),
-   tanpa `scrollIntoView` — halaman diam, tidak di-bounce ke kartu VIP. Kalau fetch gagal atau JS mati,
+3. **Tabel jadwal: unit VIP di baris (vertikal), sesi di kolom (horizontal).** Tabel
+   **Jadwal & Harga Semua Sesi** duduk tepat di bawah pemilih sesi dan di atas kartu unit VIP, dengan
+   kepala kolom berisi **Sesi 1 / Sesi 2 + jamnya** dan kepala baris berisi nama unit
+   (VIP 1 Full, VIP 1 Sub 1, dst, dipisah garis tiap grup VIP) — jadi nama sesi dan nama unit tidak
+   tertukar. Jam tidak diulang di dalam sel, sel cukup menampilkan status + harga internal/eksternal.
+   Perpindahan tanggal/sesi/unit diambil lewat `index.php?partial=schedule` (HTTP fetch) lalu hanya blok
+   **Tanggal & Sesi**, tabel **Jadwal**, dan blok **Pilih Unit VIP** yang diganti, jadi posisi scroll tetap
+   dan isian form di atas tidak hilang. Klik sel jadwal menandai unitnya di tempat (kepala baris unit
+   berbingkai biru + badge **Pilihan Anda**), tanpa `scrollIntoView` — halaman diam, tidak di-bounce ke
+   kartu VIP. Kalau fetch gagal atau JS mati,
    halaman fallback ke reload biasa dan isian tetap disimpan di `sessionStorage` (termasuk posisi scroll).
    Panah `‹ ›` hanya menggeser minggu yang tampil tanpa mengubah tanggal terpilih, tombol **Hari Ini**
    muncul saat tanggal terpilih bukan hari ini, dan input tanggal otomatis menggeser
@@ -130,22 +134,28 @@ Di bagian atas `index.php` ada bar 4 langkah mengikuti alur sebenarnya:
 
    | Unit | Fasilitas | Kapasitas |
    | --- | --- | --- |
-   | VIP 1 Full | TV 50 inch & speaker aktif | bebas (diisi di `rooms.capacity`) |
+   | VIP 1 Full | TV 50 inch & speaker aktif | 40 seat |
    | VIP 1 Sub 1 | tanpa fasilitas | 4 seat |
    | VIP 1 Sub 2 | tanpa fasilitas | 6 seat |
-   | VIP 2 Full | proyektor & speaker | bebas |
-   | VIP 2 Sub 1 / Sub 2 | tanpa fasilitas | bebas |
-   | VIP 3 Full | proyektor & speaker aktif | bebas |
-   | VIP 3 Sub 1 / Sub 2 | tanpa fasilitas | bebas |
+   | VIP 2 Full | proyektor & speaker | 40 seat |
+   | VIP 2 Sub 1 | tanpa fasilitas | 4 seat |
+   | VIP 2 Sub 2 | tanpa fasilitas | 6 seat |
+   | VIP 3 Full | proyektor & speaker aktif | 40 seat |
+   | VIP 3 Sub 1 | tanpa fasilitas | 4 seat |
+   | VIP 3 Sub 2 | tanpa fasilitas | 6 seat |
+
+   Angka kapasitas ini ikut dipulihkan `php database/setup.php` (sumbernya
+   `vip_unit_definitions()` di `database/vip-units.php` dan blok `rooms` di `setup-full.sql`);
+   ubah sementara lewat SQL: `UPDATE rooms SET capacity = ? WHERE name = ?`.
 
    Setiap grup VIP menampilkan 2 foto room (`rooms.image` + `rooms.image_2`) dan harga internal
    & eksternal. Harga yang tampil ikut jenis pemesanan yang dipilih; angka aktualnya tetap bisa
    diubah lewat tabel `room_session_prices`.
-   Unit terpilih ditandai jelas: badge **Pilihan Anda** pada baris unit, sel tabel jadwal
-   berbingkai biru dengan status "Pilihan Anda", kolom unit di header tabel ikut menandai,
-   dan ringkasan di samping form langsung menampilkan unit + harganya. Di tabel jadwal, sel yang
-   kosong seluruhnya bisa diklik (bukan cuma tombol kecil), dan sesi aktif ditandai "Sesi aktif"
-   lengkap dengan jumlah unit kosong per sesi pada tombol sesi.
+   Unit terpilih ditandai jelas: badge **Pilihan Anda** pada baris unit, sel jadwal berbingkai biru,
+   dan kepala baris unit di tabel jadwal ikut menandai, sementara kolom sesi yang lagi dipilih dapat
+   label **Sesi dipilih**; ringkasan di samping form langsung menampilkan unit + harganya. Di tabel
+   jadwal, sel yang kosong seluruhnya bisa diklik (bukan cuma tombol kecil), dan tombol sesi menampilkan
+   jumlah unit kosong per sesi.
 5. **Booking langsung disetujui.** Tidak ada lagi tahap persetujuan, jadi status booking langsung
    `approved` begitu form dikirim dan customer diteruskan ke `order-menu.php?code=...` untuk
    memilih stand dan menu.

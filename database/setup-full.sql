@@ -152,15 +152,15 @@ CREATE TABLE IF NOT EXISTS order_items (
 -- Data awal: unit VIP (Full / Sub 1 / Sub 2) dan sesi
 -- ---------------------------------------------------------------------------
 INSERT INTO rooms (name, vip_group, unit_type, capacity, facilities, image, image_2, active) VALUES
-    ('VIP 1 Full', 'VIP 1', 'full', NULL, 'TV 50 inch & speaker aktif', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
+    ('VIP 1 Full', 'VIP 1', 'full', 40, 'TV 50 inch & speaker aktif', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
     ('VIP 1 Sub 1', 'VIP 1', 'sub1', 4, 'Tanpa fasilitas', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
     ('VIP 1 Sub 2', 'VIP 1', 'sub2', 6, 'Tanpa fasilitas', 'assets/images/rooms/vip-1-1.jpg', 'assets/images/rooms/vip-1-2.jpg', 1),
-    ('VIP 2 Full', 'VIP 2', 'full', NULL, 'Proyektor & speaker', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
-    ('VIP 2 Sub 1', 'VIP 2', 'sub1', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
-    ('VIP 2 Sub 2', 'VIP 2', 'sub2', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
-    ('VIP 3 Full', 'VIP 3', 'full', NULL, 'Proyektor & speaker aktif', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
-    ('VIP 3 Sub 1', 'VIP 3', 'sub1', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
-    ('VIP 3 Sub 2', 'VIP 3', 'sub2', NULL, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1)
+    ('VIP 2 Full', 'VIP 2', 'full', 40, 'Proyektor & speaker', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
+    ('VIP 2 Sub 1', 'VIP 2', 'sub1', 4, 'Tanpa fasilitas', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
+    ('VIP 2 Sub 2', 'VIP 2', 'sub2', 6, 'Tanpa fasilitas', 'assets/images/rooms/vip-2-1.jpg', 'assets/images/rooms/vip-2-2.jpg', 1),
+    ('VIP 3 Full', 'VIP 3', 'full', 40, 'Proyektor & speaker aktif', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
+    ('VIP 3 Sub 1', 'VIP 3', 'sub1', 4, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1),
+    ('VIP 3 Sub 2', 'VIP 3', 'sub2', 6, 'Tanpa fasilitas', 'assets/images/rooms/vip-3-1.jpg', 'assets/images/rooms/vip-3-2.jpg', 1)
 ON DUPLICATE KEY UPDATE
     vip_group = VALUES(vip_group),
     unit_type = VALUES(unit_type),
